@@ -118,7 +118,7 @@ const TOPICS: &[Topic] = &[
         "rec:splunk",
         "Room for more logs",
         "/#more-logs",
-        "Splunk is where the servers' activity records are stored and searched. I added 14 machines for storage and 2 for searching, scripted access changes across more than 3,000 user roles, and built 23 automatic checks that every dashboard has to pass before it goes live.",
+        "Splunk is where the servers' activity records are stored and searched. I added 14 machines for storage and 2 for searching, scripted search-filter policy updates across more than 3,000 Splunk roles, and built 23 automatic checks that every dashboard has to pass before it goes live.",
         &[
             ("splunk", 4),
             ("indexer", 4),
@@ -142,6 +142,11 @@ const TOPICS: &[Topic] = &[
             ("drift", 4),
             ("watcher", 4),
             ("expiry", 4),
+            ("expiring", 4),
+            ("certificate expiry", 5),
+            ("expiring certificates", 5),
+            ("security certificate", 4),
+            ("security certificates", 4),
             ("monitoring", 3),
         ],
     ),
@@ -156,7 +161,7 @@ const TOPICS: &[Topic] = &[
         "rec:skills",
         "Skills",
         "/#skills",
-        "I mostly work with Python, Bash, SQL, Linux, SaltStack and Splunk. I also use Kafka, Logstash and AWS, and write Rust in my own time. I'm certified in AWS (Solutions Architect Associate), Splunk (Admin, Power User and User) and Cribl.",
+        "I mostly work with Python, Bash, SQL, Linux, SaltStack and Splunk. I also use Kafka, Logstash and AWS, and write Rust in my own time. I'm certified in AWS (Solutions Architect Associate), Splunk (Admin, Power User and User) and Cribl (User).",
         &[
             ("skill", 4),
             ("skills", 4),
@@ -209,6 +214,9 @@ const TOPICS: &[Topic] = &[
             ("background", 3),
             ("history", 2),
             ("dataannotation", 4),
+            ("ai work", 4),
+            ("work with ai", 4),
+            ("ai code", 4),
             ("ncr", 4),
             ("servicelink", 4),
         ],
@@ -249,6 +257,9 @@ const TOPICS: &[Topic] = &[
             ("moiric", 4),
             ("moiricdev", 4),
             ("open source", 4),
+            ("ai tools", 4),
+            ("ai assistant", 4),
+            ("ai coding", 4),
             ("github", 3),
             ("repos", 4),
         ],
@@ -257,7 +268,7 @@ const TOPICS: &[Topic] = &[
         "rec:about",
         "Read about my work",
         "/#work",
-        "I'm Kennedy Mosoti. I look after thousands of Linux servers for work: updating them safely, keeping watch on them, and finding out what went wrong when something breaks.",
+        "I'm Kennedy Mosoti, a platform and observability engineer at NETbuilder in Plano, Texas. I build automation and monitoring software for large Linux environments (safe rollouts, log pipelines, and root-cause debugging), and I write open-source systems tools in Rust outside work.",
         &[
             ("whoami", 4),
             ("who are you", 4),
@@ -278,7 +289,7 @@ const TOPICS: &[Topic] = &[
 const ASIDES: &[(&[&str], &str)] = &[
     (
         &["duck", "ducks", "quack"],
-        "The duck is our most senior engineer. You explain the problem out loud, it says nothing, and halfway through you realise what you did wrong. Flawless record.",
+        "The duck is our most senior engineer. You explain the problem out loud, it says nothing, and halfway through you realize what you did wrong. Flawless record.",
     ),
     (
         &["joke", "jokes", "funny"],
@@ -486,6 +497,8 @@ mod tests {
             ("are you available for hire?", "rec:contact"),
             ("How do I reach you?", "rec:contact"),
             ("What was the 90-minute bug?", "rec:repave"),
+            ("How did you track expiring certificates?", "rec:logstash"),
+            ("What AI work have you done?", "rec:career"),
             ("did you go to college", "rec:education"),
             ("projects", "rec:projects"),
         ] {
@@ -497,6 +510,8 @@ mod tests {
     fn small_talk_never_displaces_a_fact() {
         assert!(ask("Who is the duck?").answer.contains("senior engineer"));
         assert!(ask("Tell me a joke").answer.contains("2,999"));
+        assert!(ask("Are you an AI?").answer.contains("No AI in here"));
+        assert_eq!(ask("Who is your client's name?").answer, NO_CLIENT_DETAILS);
         assert_eq!(topic_for("hi, where have you worked?"), "rec:career");
         assert_eq!(topic_for("hey, do you build AI projects?"), "rec:projects");
     }

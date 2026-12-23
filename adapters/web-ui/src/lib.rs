@@ -38,7 +38,7 @@ pub fn render_page_with_paths(site: SiteView, paths: &StaticPaths) -> String {
     };
     let description = match site {
         SiteView::Kennedy => {
-            "I look after thousands of Linux servers: updating them safely, keeping watch on them, and finding out what went wrong when something breaks."
+            "I'm a platform and observability engineer at NETbuilder in Plano, Texas. I build automation and monitoring software for large Linux environments: safe rollouts, log pipelines, and tracking down failures across systems. Outside work, I build open-source systems tools in Rust."
         }
         SiteView::Moiric => {
             "Six open-source tools built in Rust, each with a small demo you can try."
