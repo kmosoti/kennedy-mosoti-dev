@@ -1,0 +1,16 @@
+[package]
+name = "web-ports"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Pure no_std trait boundaries for mosoti-web adapters"
+
+[lints]
+workspace = true
+
+[dependencies]
+graph-ir.workspace = true
+serde.workspace = true
+sim-kernel.workspace = true

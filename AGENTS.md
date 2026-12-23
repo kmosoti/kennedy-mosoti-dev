@@ -4,23 +4,22 @@ Operational contract for coding agents working in `kennedy-mosoti-dev`. Human co
 
 ## Mission & Architecture
 
-`kennedy-mosoti-dev` powers `https://kennedy.mosoti.dev` — an interactive **Hallmark × Leptos `0.8.23` Islands/SSR + pure-Rust `iso-diagram` 2.5D Cockpit** showcasing Kennedy Mosoti's five open-source Moiric repositories (**Nomos, FabricO11y, Metron, Jacquard, Hephaestus**), curated career biography/skills/records (`content/`), and a public **Wiki & Blog** (Markdown + Mermaid + RSS/Atom + zero-JS SSR baseline).
+`kennedy-mosoti-dev` powers `https://kennedy.mosoti.dev` and `/moiric` using a standalone Rust `1.100.0` (Edition `2024`, `#![forbid(unsafe_code)]`) hexagonal Sans-I/O workspace with Leptos `0.8.23` SSR, an optimized Rust/WASM client (`wasm-bindgen` + `web-sys`), Axum `0.8`, and a hardened NixOS `26.11` + Caddy `2.11.9` + Nomos + FabricO11y Spindle edge module.
 
-Three.js, TypeScript bundlers, and Python scripts are permanently removed.
+Dependency direction points strictly inward (`runtime` -> `adapters` -> `ports` -> `core`):
+
+- **Inner Core (`#![no_std]` + `alloc`):** `crates/graph-ir`, `crates/layout-core`, `crates/sim-kernel`. Zero I/O, zero clocks, zero randomness, zero UI/web crates.
+- **Ports (`#![no_std]` + `alloc`):** `crates/web-ports`. Typed traits and wire models for `CharacterBrain`, `RepoCatalog`, and `UserTraceEvent`.
+- **Adapters:** `adapters/brain-fake` (offline grounded responder), `adapters/web-ui` (Leptos `0.8.23` SSR markup and CSS), `adapters/web-wasm` (Rust/WASM client driving the terminal, animations, Tier 1 DOM reflow, Tier 2 SVG layout, and `/api/trace` emission).
+- **Runtime / Gates / Infra:** `crates/web-server` (Axum `0.8`, HMAC-signed `/resume`, UDS Spindle client, `zstd`/`gzip`), `xtask` (`build-wasm`, `verify`, `sign-resume`), `deploy/`, and `nix/`.
 
 ## Hard Rules
 
-1. **Rust `1.100.0`, Edition 2024, `#![forbid(unsafe_code)]`:** Toolchain is pinned in `rust-toolchain.toml`. Keep `.rs` modules focused and `<= 350` lines (target `<= 250–300`).
-2. **ZERO Python anywhere:** No Python in source, verification, asset generation, or CI. Use Rust, Nix, or standard POSIX shell utilities (`sh`, `rg`, `jq`, `curl`).
-3. **Zero Three.js / Node bundler bloat:** Interactive 2.5D diagrams render via `Jacquard`'s pure-Rust `iso-diagram` SVG/eDSL engine inside Leptos `0.8.23` `#[island]` components, keeping full zero-JS SSR readability for readers and crawlers.
-4. **Privacy & Contract §6 (STRICT):** Never commit or serve client names, client environment figures, compliance/audit specifics, compensation, private assessments, interview material, internal GCP project/ULA IPv6 prefixes, private age/SSH keys, or personal workstation home paths.
-5. **Claim & Evidence Discipline:**
-   - Career records preserve their four distinct evidence classes (`production`, `operational-exposure`, `developing`, `independent`) and explicit `claim_boundary` statements.
-   - Moiric project cards frame status honestly by lifecycle class (`Architecture`, `Released Alpha`, `In Progress`) and never claim unverified benchmarks as live.
-   - Positioning headline remains `"Platform, Reliability & Systems Automation Engineer"`.
-6. **VCS Workflow (Single-Branch `main` + Stacked `jj`):**
-   - Colocated Jujutsu (`jj git init --colocate`). Use linear stacked bookmarks (`stack/<topic>/01-...`).
-   - Do not force-push or push directly to `main`; `@kennmosoti-maker` pushes stacked branches for `@kmosoti` review (`CODEOWNERS: * @kmosoti`).
+1. **Zero Brotli:** Never enable `brotli` or `brotli-decompressor` anywhere in `Cargo.toml`, `Cargo.lock`, or `deploy/Caddyfile`. HTTP compression uses `zstd` and `gzip` only.
+2. **Zero handwritten client JS:** Client interactivity and animations compile from `adapters/web-wasm` via `cargo run -p xtask -- build-wasm` (`--profile wasm-release` + `wasm-bindgen` + `wasm-opt -Oz`).
+3. **Zero Python:** All tooling, serving, and checks are pure Rust, Nix, or standard POSIX shell utilities.
+4. **Privacy & Contract §6 (STRICT):** Never commit client names, client environment figures, live host IPs/MACs, Tailscale ULA prefixes or MagicDNS names, private keys, resume PDFs, or personal workstation home paths. Keep real host configs under gitignored `/nix/hosts/local/`.
+5. **VCS Workflow (Single-Branch `main` + Stacked `jj`):** Colocated Jujutsu (`jj`). Use linear stacked branches (`stack/<topic>/01-...`). Do not force-push or push directly to `main`; `@kennmosoti-maker` opens PRs for `@kmosoti` review (`CODEOWNERS: * @kmosoti`).
 
 ## Verification Commands
 
@@ -28,5 +27,6 @@ Three.js, TypeScript bundlers, and Python scripts are permanently removed.
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
-cargo check -p site-app --no-default-features --features csr --target wasm32-unknown-unknown
+cargo check -p web-wasm --target wasm32-unknown-unknown --locked
+cargo run --locked -p xtask -- verify
 ```

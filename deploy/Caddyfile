@@ -1,60 +1,149 @@
-# Caddy edge reverse proxy for kennedy.mosoti.dev
-# Terminates TLS and proxies dynamic SSR, static /pkg, /fonts, /icons, and /feed.xml to Axum.
+{
+	admin off
+	order rate_limit before reverse_proxy
+	servers {
+		max_header_size 16KB
+		timeouts {
+			read_body 10s
+			read_header 5s
+			write 30s
+			idle 2m
+		}
+	}
+}
 
-{$SITE_HOST:kennedy.mosoti.dev} {
+kennedy.mosoti.dev {
 	log {
-		output file {$SITE_LOG:/var/log/caddy/kennedy-mosoti-dev.log} {
-			roll_size 10MB
-			roll_keep 5
-			roll_keep_for 336h
+		output file /var/log/caddy/mosoti-web.log {
+			mode 640
+			roll_size 5MB
+			roll_keep 3
+			roll_keep_for 168h
+		}
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip ip_mask {
+					ipv4 24
+					ipv6 48
+				}
+				request>client_ip ip_mask {
+					ipv4 24
+					ipv6 48
+				}
+				request>uri query {
+					replace sig REDACTED
+				}
+				request>headers>Cookie delete
+				request>headers>Authorization delete
+				resp_headers delete
+			}
 		}
 	}
 
 	header {
-		Strict-Transport-Security "max-age=31536000; includeSubDomains"
-		?X-Content-Type-Options "nosniff"
-		?Referrer-Policy "strict-origin-when-cross-origin"
-		?Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=(), usb=()"
-		?Cross-Origin-Opener-Policy "same-origin"
-		?Cross-Origin-Resource-Policy "same-origin"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=(), usb=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-origin"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'"
 		-Server
 	}
 
 	route {
-		@bad_method not method GET HEAD
+		@bad_method not method GET HEAD POST
 		respond @bad_method "method not allowed" 405
 
-		@probes path /wp-admin* /wp-login.php /xmlrpc.php /.env* /.git/* /.aws/* /vendor/* /phpmyadmin* /phpinfo.php /server-status /actuator/* /.ssh/*
+		@probes path /wp-admin* /wp-login.php /xmlrpc.php /.env* /.git/* /.aws/* /vendor/* /phpmyadmin* /phpinfo.php /server-status /actuator/* /.ssh/* /config.json /telescope* /beacon*
 		respond @probes "not found" 404
 
-		@maps path *.map
-		respond @maps "not found" 404
+		@ai_crawlers header_regexp User-Agent "(?i)(GPTBot|ChatGPT-User|OAI-SearchBot|CCBot|ClaudeBot|anthropic-ai|Claude-Web|Bytespider|Amazonbot|FacebookBot|meta-externalagent|Diffbot|ImagesiftBot|Omgilibot|PerplexityBot|Applebot-Extended|cohere-ai)"
+		respond @ai_crawlers "no" 403
 
-		@fonts path /fonts/*
-		header @fonts ?Cache-Control "public, max-age=31536000, immutable"
-
-		@icons path /icons/*
-		header @icons ?Cache-Control "public, max-age=86400"
-
-		@pkg path /pkg/*
-		header @pkg ?Cache-Control "no-cache"
-
-		encode {
-			zstd
-			gzip 6
-			minimum_length 512
-			match {
-				header Content-Type text/html* text/css* text/javascript* application/javascript* application/atom+xml* application/rss+xml* application/xml* application/manifest+json*
+		rate_limit {
+			zone ask {
+				match {
+					method POST
+					path /api/ask
+				}
+				key {remote_host}
+				events 15
+				window 1m
+			}
+			zone spec {
+				match {
+					method GET
+					path /api/spec/*
+				}
+				key {remote_host}
+				events 60
+				window 1m
+			}
+			zone resume {
+				match {
+					method GET
+					path /resume*
+				}
+				key {remote_host}
+				events 3
+				window 10m
+			}
+			zone trace {
+				match {
+					method POST
+					path /api/trace
+				}
+				key {remote_host}
+				events 30
+				window 1m
+			}
+			zone browse {
+				key {remote_host}
+				events 240
+				window 1m
 			}
 		}
 
-		reverse_proxy {$SITE_ORIGIN:127.0.0.1:3000} {
-			lb_try_duration 5s
-			lb_try_interval 250ms
+		handle /robots.txt {
+			header Content-Type "text/plain; charset=utf-8"
+			respond <<TXT
+				User-agent: *
+				Disallow: /resume
+				Disallow: /api/
+				TXT
 		}
-	}
 
-	handle_errors {
-		respond "{err.status_code}" {err.status_code}
+		handle /static/* {
+			uri strip_prefix /static
+			root * /opt/mosoti-web/current/static
+			header Cache-Control "public, max-age=31536000, immutable"
+			file_server {
+				precompressed zstd gzip
+			}
+		}
+
+		handle /api/ask {
+			request_body {
+				max_size 4KB
+			}
+			encode zstd gzip
+			reverse_proxy unix//run/mosoti-web/server.sock
+		}
+
+		handle /api/trace {
+			request_body {
+				max_size 2KB
+			}
+			encode zstd gzip
+			reverse_proxy unix//run/mosoti-web/server.sock
+		}
+
+		handle {
+			encode zstd gzip
+			reverse_proxy unix//run/mosoti-web/server.sock
+		}
 	}
 }

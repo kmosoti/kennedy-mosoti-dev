@@ -1,0 +1,23 @@
+[Unit]
+Description=mosoti-web SSR and Sans-I/O API server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=mosoti-web
+Group=mosoti-web
+Environment=MOSOTI_WEB_BIND=127.0.0.1:8080
+ExecStart=/usr/local/bin/web-server
+Restart=on-failure
+RestartSec=2s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

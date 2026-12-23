@@ -1,0 +1,84 @@
+{
+  description = "Hardened NixOS 26.11 + Caddy 2.11.9 + Nomos edge appliance for kennedy.mosoti.dev";
+
+  inputs = {
+    nomos.url = "github:MoiricDev/Nomos/develop";
+    nixpkgs.follows = "nomos/nixpkgs";
+    fabrico11y = {
+      url = "github:MoiricDev/FabricO11y";
+      flake = false;
+    };
+  };
+
+  outputs = { self, nomos, nixpkgs, fabrico11y }:
+    let
+      system = "x86_64-linux";
+      pkgs = nixpkgs.legacyPackages.${system};
+      mosotiBuild = import ./nix/lib/build-mosoti-web.nix { inherit pkgs; };
+      mosotiPkg = mosotiBuild.mosoti-web;
+      edgeCanon = import ./nix/lib/build-edge-canon.nix {
+        inherit pkgs nomos;
+        rustToolchain = mosotiBuild.rustToolchain;
+      };
+      spindlePkg = import ./nix/lib/build-spindle.nix {
+        inherit pkgs fabrico11y;
+        rustToolchain = mosotiBuild.rustToolchain;
+      };
+      caddyEdge = pkgs.caddy.withPlugins {
+        plugins = [ "github.com/mholt/caddy-ratelimit@v0.1.0" ];
+        hash = "sha256-Vup9N2cWtd3pznLRdFpzOnwHZ8QvbyKRfYl7t2b8EnM=";
+      };
+      nomosCellPkg = nomos.packages.${system}.nomos-cell;
+    in
+    {
+      packages.${system} = {
+        mosoti-web = mosotiPkg;
+        caddy-edge = caddyEdge;
+        edge-canon = edgeCanon;
+        spindle = spindlePkg;
+        default = mosotiPkg;
+      };
+
+      nixosModules.mosoti-edge = import ./nix/modules/mosoti-edge.nix;
+
+      nixosConfigurations.edge-example = nixpkgs.lib.nixosSystem {
+        inherit system;
+        modules = [
+          nomos.nixosModules.nomos-cell
+          nomos.nixosModules.deadman-rollback
+          self.nixosModules.mosoti-edge
+          ./nix/hosts/edge-example.nix
+          {
+            services.mosotiEdge = {
+              package = mosotiPkg;
+              caddyPackage = caddyEdge;
+              nomosCellPackage = nomosCellPkg;
+              canonPackage = edgeCanon;
+              spindlePackage = spindlePkg;
+            };
+          }
+        ];
+      };
+
+      checks.${system} = {
+        caddy-validate = pkgs.runCommand "caddy-validate" {
+          nativeBuildInputs = [ caddyEdge ];
+        } ''
+          sed "s|/var/log/caddy|$TMPDIR|g" ${./deploy/Caddyfile} > "$TMPDIR/Caddyfile"
+          caddy validate --config "$TMPDIR/Caddyfile" --adapter caddyfile
+          touch "$out"
+        '';
+        vm-edge-e2e = import ./nix/tests/vm-edge-e2e.nix {
+          inherit pkgs;
+          mosotiEdgeModule = self.nixosModules.mosoti-edge;
+          nomosCellModule = nomos.nixosModules.nomos-cell;
+          deadmanModule = nomos.nixosModules.deadman-rollback;
+          mosotiWeb = mosotiPkg;
+          caddyEdge = caddyEdge;
+          edgeCanon = edgeCanon;
+          nomosCell = nomosCellPkg;
+          spindlePkg = spindlePkg;
+        };
+      };
+    };
+}

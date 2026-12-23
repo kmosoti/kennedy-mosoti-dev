@@ -1,0 +1,26 @@
+[package]
+name = "web-ui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Leptos 0.8.23 SSR markup and CSS adapter for kennedy.mosoti.dev and moiric.mosoti.dev"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["ssr"]
+ssr = ["leptos/ssr", "leptos/islands"]
+hydrate = ["leptos/hydrate", "leptos/islands"]
+csr = ["leptos/csr", "leptos/islands"]
+
+[lints]
+workspace = true
+
+[dependencies]
+graph-ir.workspace = true
+layout-core.workspace = true
+leptos.workspace = true
+sim-kernel.workspace = true

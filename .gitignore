@@ -1,7 +1,6 @@
-/target/
-/dist/
-/release-artifacts/
+/target
+/dist
 .DS_Store
-*.swp
-*.swo
-.tmp-*
+.env
+.env.*
+/nix/hosts/local/

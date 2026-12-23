@@ -1,0 +1,17 @@
+[package]
+name = "xtask"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Build, precompression, signing, and architecture verifier"
+
+[lints]
+workspace = true
+
+[dependencies]
+flate2.workspace = true
+hmac.workspace = true
+sha2.workspace = true
+zstd.workspace = true
