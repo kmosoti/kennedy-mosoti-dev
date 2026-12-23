@@ -7,12 +7,14 @@ pub fn SiteApp(site: SiteView) -> impl IntoView {
     let st = SimState::default();
     let is_k = site == SiteView::Kennedy;
     view! {
-        <header class="navw">
-            <nav class="nav" aria-label="Primary">
-                <a class=if is_k { "np on" } else { "np" } href="/">"kennedy.mosoti.dev"</a>
-                <a class=if !is_k { "np on" } else { "np" } href="/moiric">"moiric.mosoti.dev"</a>
-                <span class="sep" aria-hidden="true"></span>
-                <button type="button" class="np" id="btn-theme">"Dark"</button>
+        <header class="top">
+            <nav class="nav wrap" aria-label="Main">
+                <a class="home" href="/">"Kennedy Mosoti"</a>
+                <a href="/#work">"Work"</a>
+                <a href="/#experience">"Experience"</a>
+                <a href="/moiric" aria-current=(!is_k).then_some("page")>"Side projects"</a>
+                <a href="#contact">"Contact"</a>
+                <button type="button" class="needs-js" id="btn-theme">"Dark mode"</button>
             </nav>
         </header>
         {if is_k {
@@ -20,288 +22,340 @@ pub fn SiteApp(site: SiteView) -> impl IntoView {
         } else {
             view! { <MoiricView st=st /> }.into_any()
         }}
-        <dialog id="ir-dialog" aria-labelledby="ir-dlg-title">
-            <div class="dlg-head">
-                <strong id="ir-dlg-title">"VisualSpec IR"</strong>
-                <button type="button" class="ghost" id="ir-dlg-close">"close"</button>
+        <footer class="foot" id="contact">
+            <div class="wrap">
+                <a class="mail" href="mailto:kennedy.rmosoti@gmail.com">"kennedy.rmosoti@gmail.com"</a>
+                <ul class="links">
+                    <li><a href="mailto:kennedy.rmosoti@gmail.com?subject=Resume%20request">"Ask for my résumé"</a></li>
+                    <li><a href="https://www.linkedin.com/in/kennedymosoti">"LinkedIn"</a></li>
+                    <li><a href="https://github.com/kmosoti">"GitHub"</a></li>
+                </ul>
             </div>
-            <pre class="dlg-pre" id="ir-dlg-json"></pre>
-        </dialog>
+        </footer>
     }
 }
 
 #[component]
 fn KennedyView(st: SimState) -> impl IntoView {
-    let pipe = specs::pipe_spec(&st);
-    let topo = specs::topo_spec(&st, 10_000);
     view! {
-        <main class="k">
+        <main>
             <section class="hero">
-                <div>
-                    <p class="eyebrow"><span class="orb"></span>"kennedy.mosoti.dev · Richardson, TX · UTC "<span id="utc">"--:--:--"</span></p>
-                    <h1>"Platform & Observability " <em>"Systems Engineer"</em></h1>
-                    <p class="lead">
-                        "I'm Kennedy Mosoti. I keep large fleets of Linux servers updated, healthy, and observable — automating configuration rollouts and tracking down why complex pipelines stall or lose data. Outside of work I build open-source Rust tools under MoiricDev."
-                    </p>
-                    <div class="glance">
-                        <div class="gcard">
-                            <span class="gcard-lbl">"Current role"</span>
-                            <span class="gcard-val">"Engineer at NETbuilder (Plano, TX)"</span>
-                        </div>
-                        <div class="gcard">
-                            <span class="gcard-lbl">"Day-to-day"</span>
-                            <span class="gcard-val">"Linux fleets, automation & log monitoring"</span>
-                        </div>
-                        <div class="gcard">
-                            <span class="gcard-lbl">"Side work"</span>
-                            <span class="gcard-val">"6 open-source Rust systems tools"</span>
-                        </div>
-                    </div>
-                    <div class="acts">
-                        <a class="tl" href="https://github.com/kmosoti" target="_blank" rel="noopener noreferrer">"github.com/kmosoti"</a>
-                        <a class="tl" href="https://github.com/MoiricDev" target="_blank" rel="noopener noreferrer">"github.com/MoiricDev"</a>
-                        <a class="tl" href="https://www.linkedin.com/in/kennedymosoti" target="_blank" rel="noopener noreferrer">"linkedin.com/in/kennedymosoti"</a>
-                        <a class="tl" href="mailto:kennedy.rmosoti@gmail.com">"kennedy.rmosoti@gmail.com"</a>
-                        <a class="ghost" href="/moiric">"Explore side projects ->"</a>
-                    </div>
-                </div>
-
-                <div class="term" id="hero-term" role="region" aria-label="Interactive terminal">
-                    <div class="term-top">
-                        <span>"kennedy@mosoti.dev:~"</span>
-                        <span id="wasm-hud">"online"</span>
-                    </div>
-                    <div class="term-log" id="term-log">
-                        <div class="tline cmd">"kennedy@mosoti.dev:~$ whoami"</div>
-                        <div class="tline out">"Kennedy Mosoti · Platform & Observability Systems Engineer"</div>
-                        <div class="tline cmd">"kennedy@mosoti.dev:~$ focus"</div>
-                        <div class="tline out">"Keeping 3,000+ Linux servers patched, converged & monitored."</div>
-                        <div class="tline cmd">"kennedy@mosoti.dev:~$ try"</div>
-                        <div class="tline ok">"Click any quick button below, or type 'help' to ask about my work."</div>
-                    </div>
-                    <div class="term-chips">
-                        <button type="button" class="term-chip" data-cmd="ask experience">"experience"</button>
-                        <button type="button" class="term-chip" data-cmd="ask skills">"skills"</button>
-                        <button type="button" class="term-chip" data-cmd="ask certifications">"certifications"</button>
-                        <button type="button" class="term-chip" data-cmd="ask pipe deadlock">"pipe fix"</button>
-                        <button type="button" class="term-chip" data-cmd="repos">"projects"</button>
-                        <button type="button" class="term-chip" data-cmd="help">"help"</button>
-                    </div>
-                    <form class="term-form" id="term-form">
-                        <span class="term-prompt">"$"</span>
-                        <input class="term-input" id="term-input" type="text" placeholder="Ask about experience, skills, Splunk, Nomos..." autocomplete="off" />
-                        <span class="term-cursor" aria-hidden="true"></span>
-                    </form>
-                </div>
-            </section>
-
-            <div class="fleet">
-                <div class="viz-head">
-                    <span class="viz-title">"Safe staged rollout across 3,000+ Linux servers"</span>
-                    <div class="fs" id="fstat">"canary cohort · 0 / 3,000+ hosts"</div>
-                </div>
-                <div class="legend" aria-label="Rollout status legend">
-                    <span><i class="lg-wait"></i>"grey = waiting"</span>
-                    <span><i class="lg-canary"></i>"amber = canary test group"</span>
-                    <span><i class="lg-done"></i>"teal = updated & verified"</span>
-                </div>
-                <canvas id="fleet" aria-label="Fleet rollout animation: canary cohort followed by staged waves"></canvas>
-            </div>
-            <p class="cap">
-                <strong>"Why stage rollouts?"</strong>
-                " Changing thousands of servers at once risks widespread outages. I split a monolithic SaltStack forwarder config into smaller pieces, tested on a small canary group first, then expanded wave by wave across 3,000+ RHEL hosts with least-privilege systemd, SELinux labeling, and DNF patch checks."
-            </p>
-
-            <section class="ins">
-                <div>
-                    <div class="big">"pipe I/O"</div>
-                    <h2>"Fixing 90+ minute rebuild hangs"</h2>
-                    <dl class="pfr">
-                        <dt class="pfr-prob">"Problem"</dt>
-                        <dd>"Server rebuild jobs stalled for 90+ minutes even after the remote work finished — unread output filled the OS pipe buffer and froze the process."</dd>
-                        <dt>"Fix"</dt>
-                        <dd>"Drained subprocess output actively, bounded I/O buffers, added clear terminal states, and tightened retry handling in Python."</dd>
-                        <dt class="pfr-res">"Result"</dt>
-                        <dd>"Stalls stopped completely and failed transactions dropped from 18/63 to 4/67 across comparable 30-day windows."</dd>
-                    </dl>
-                    <div class="tx-row">
-                        <span class="tx-lbl">"Before · 18/63"</span>
-                        <div class="tx">{(0..30).map(|i| view! { <i class=if i < 9 { "b" } else { "" }></i> }).collect_view()}</div>
-                    </div>
-                    <div class="tx-row">
-                        <span class="tx-lbl">"After  ·  4/67"</span>
-                        <div class="tx">{(0..30).map(|i| view! { <i class=if i < 2 { "b" } else { "" }></i> }).collect_view()}</div>
-                    </div>
-                </div>
-                <div class="iv">
-                    <div id="mount-pipe"><RenderSpec spec=pipe /></div>
-                    <div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:8px">
-                        <button type="button" class="ghost" id="btn-drain" aria-pressed="false">"Simulate fix: turn pipe drain on"</button>
-                        <span class="cue">"Click to watch draining clear the stall"</span>
-                    </div>
-                </div>
-            </section>
-
-            <section class="ins rev">
-                <div>
-                    <div class="big">"scale-out"</div>
-                    <h2>"Expanding a distributed Splunk log platform"</h2>
-                    <dl class="pfr">
-                        <dt class="pfr-prob">"Problem"</dt>
-                        <dd>"Log volume outgrew the existing cluster, and manual dashboard/role updates risked breaking queries across 3,000+ user roles."</dd>
-                        <dt>"Fix"</dt>
-                        <dd>"Added 14 indexers (storage) and 2 search heads (queries) via config automation, scripted deterministic role-filter updates, and built an automated publishing pipeline."</dd>
-                        <dt class="pfr-res">"Result"</dt>
-                        <dd>"Cluster scaled cleanly and every dashboard passed 23 validation checks before going live."</dd>
-                    </dl>
-                    <div class="lb">"23 automated dashboard validation checks (all passing)"</div>
-                    <div class="vt" aria-hidden="true">{(0..23).map(|i| view! { <i style=format!("--i:{i}")></i> }).collect_view()}</div>
-                    <p id="tstat" style="font:12px var(--mono);color:var(--hud)">"16 indexers (+14) · 4 search heads (+2)"</p>
-                </div>
-                <div class="iv">
-                    <div id="mount-topo"><RenderSpec spec=topo width=560.0 /></div>
-                    <div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:8px">
-                        <button type="button" class="ghost" id="btn-replay-topo">"replay scale-out"</button>
-                        <span class="cue">"Watches +14 indexers & +2 search heads come online"</span>
-                    </div>
-                </div>
-            </section>
-
-            <section class="ins">
-                <div>
-                    <div class="big">"ingest path"</div>
-                    <h2>"Catching config drift & silent failures early"</h2>
-                    <dl class="pfr">
-                        <dt class="pfr-prob">"Problem"</dt>
-                        <dd>"Logstash/Kafka configs could silently drift from expected state, leaving hosts missing from monitoring or certificates expiring unexpectedly."</dd>
-                        <dt>"Fix"</dt>
-                        <dd>"Analyzed 25,234 automation telemetry events to reconcile configs against source truth and scheduled automated checks."</dd>
-                        <dt class="pfr-res">"Result"</dt>
-                        <dd>"Clear, recurring visibility into host inventory, watcher health, and upcoming certificate expirations."</dd>
-                    </dl>
-                </div>
-                <div class="iv">
-                    <div class="t1-wrap">
-                        <div class="t1-head"><span>"reconciliation stream"</span><span id="evn">"0 / 25,234"</span></div>
-                        <p class="ev-sub">"Simulation: checking 25,234 configs, watchers & certificate expiry"</p>
-                        <div class="evb"><i id="evb" style="width:0%"></i></div>
-                        <pre id="ev"></pre>
-                    </div>
-                </div>
-            </section>
-
-            <h2 class="sh">"Trajectory"</h2>
-            <div class="traj" id="traj">
-                <div class="tf"></div>
-                <div class="td"></div>
-                <div class="wp"><div class="wd">"Jul 2019 - May 2022"</div><div class="wt">"ServiceLink · IT Help Desk Support"</div><p>"Troubleshot enterprise applications and account workflows using SQL queries and operational reporting."</p></div>
-                <div class="wp"><div class="wd">"May - Aug 2022"</div><div class="wt">"NCR Voyix · Software Engineering Intern"</div><p>"Built Python automation for mobile integration testing and release validation."</p></div>
-                <div class="wp"><div class="wd">"Dec 2022"</div><div class="wt">"University of Texas at Arlington · B.S. in Software Engineering"</div></div>
-                <div class="wp"><div class="wd">"Jan - Nov 2023"</div><div class="wt">"Amazon Web Services · Associate Solutions Architect (Austin, TX)"</div><p>"Supported enterprise architecture evaluations covering availability, security, scale, and performance; built cloud-migration TCO cost-modeling tools and an AWS Amplify/JavaScript prototype."</p></div>
-                <div class="wp"><div class="wd">"Jan 2024 - Present"</div><div class="wt">"DataAnnotation.tech · AI Code Evaluation Contractor (Intermittent, Remote)"</div><p>"Evaluated AI-generated Python, JavaScript, and SQL for correctness, edge-case behavior, maintainability, efficiency, and instruction compliance."</p></div>
-                <div class="wp"><div class="wd">"Aug 2024 - Present"</div><div class="wt">"NETbuilder · Engineer (Observability & Infrastructure) · Plano, TX"</div><p>"Formerly Associate Observability Engineer. Expanded Splunk Enterprise topology (+14 indexers, +2 search heads), refactored SaltStack forwarder configs across 3,000+ RHEL hosts with SELinux/systemd hardening and DNF canary validation, eliminated 90+ min Python rebuild stalls, and led multi-layer incident RCA and on-call escalation."</p></div>
-            </div>
-
-            <h2 class="sh">"Technical Skills"</h2>
-            <div class="ind">
-                <b>"Languages"</b>
-                <span>"Python · Bash · SQL · JavaScript · Rust (independent)"</span>
-                <b>"Infrastructure"</b>
-                <span>"SaltStack · RHEL/Linux · systemd · SELinux · DNF · REST/HTTP APIs · Config Management · Desired-State Reconciliation"</span>
-                <b>"Observability"</b>
-                <span>"Splunk Enterprise · SPL · Splunk HEC · Apache Kafka · Logstash · Incident RCA · OpenTelemetry (independent)"</span>
-                <b>"Cloud & IaaS"</b>
-                <span>"Private Cloud IaaS (VMware vRA APIs) · AWS (architecture & certification)"</span>
-            </div>
-
-            <h2 class="sh">"Certifications"</h2>
-            <div class="certs">
-                <span class="ir-badge">"AWS Certified Solutions Architect – Associate"</span>
-                <span class="ir-badge">"Splunk Certified Admin"</span>
-                <span class="ir-badge">"Splunk Core Certified Power User"</span>
-                <span class="ir-badge">"Splunk Core Certified User"</span>
-                <span class="ir-badge">"Cribl Certified User"</span>
-            </div>
-
-            <h2 class="sh">"Personal Rust projects (MoiricDev)"</h2>
-            <div class="ind">
-                {MoiricRepo::ALL.into_iter().map(|repo| view! {
-                    <b>{repo.name()}</b>
+                <div class="wrap">
                     <div>
-                        <span class="proj-desc">{repo.plain_summary()}</span>
-                        <span class="proj-sub">
-                            {repo.layer_label()}" · "
-                            <a class="tl" href=repo.repo_url() target="_blank" rel="noopener noreferrer">"source"</a>
-                            " · "
-                            <a class="tl" href="/moiric">"interactive demo"</a>
-                        </span>
+                        <h1>"Kennedy Mosoti"</h1>
+                        <p class="role">"Platform & Observability Systems Engineer"</p>
+                        <p class="lead">
+                            "I look after thousands of Linux servers: updating them safely, keeping watch on them, and finding out what went wrong when something breaks. I work at NETbuilder in Plano, Texas."
+                        </p>
+                        <ul class="links">
+                            <li><a href="#contact">"Get in touch"</a></li>
+                            <li><a href="https://www.linkedin.com/in/kennedymosoti">"LinkedIn"</a></li>
+                            <li><a href="https://github.com/kmosoti">"GitHub"</a></li>
+                        </ul>
                     </div>
-                }).collect_view()}
+                    {view! { <Terminal /> }.into_any()}
+                </div>
+            </section>
+            <div id="work">
+                {view! { <SafeUpdates /> }.into_any()}
+                {view! { <FrozenRebuilds st=st /> }.into_any()}
+                {view! { <MoreLogs /> }.into_any()}
+                {view! { <SilentFailures /> }.into_any()}
             </div>
-
-            <footer class="foot">
-                <span>"kennedy.mosoti.dev"</span>
-                <a class="tl" href="/moiric">"moiric.mosoti.dev ->"</a>
-            </footer>
+            {view! { <Experience /> }.into_any()}
+            {view! { <Projects /> }.into_any()}
         </main>
     }
 }
 
 #[component]
-fn MoiricView(st: SimState) -> impl IntoView {
-    let initial_spec = specs::repo_spec(&st);
+fn Terminal() -> impl IntoView {
+    let questions = [
+        "What do you do?",
+        "Where have you worked?",
+        "What are you good at?",
+        "Can I see your résumé?",
+    ];
     view! {
-        <main class="m">
-            <header class="mtop">
-                <div>
-                    <p class="eyebrow"><span class="orb"></span>"moiric.mosoti.dev · Independent Rust projects"</p>
-                    <h1>"Independent Rust projects with " <em>"explicit"</em> " state."</h1>
-                    <p class="mintro">"Interactive diagrams of six open-source Rust tools I build outside of work — pick any project on the left to see what problem it solves and try its controls."</p>
-                </div>
-                <div class="inv">
-                    <span><i class="led"></i>"Rust"</span>
-                    <span><i class="led"></i>"Explicit state"</span>
-                    <span><i class="led"></i>"Verifiable"</span>
-                    <a class="ghost" href="https://github.com/MoiricDev" target="_blank" rel="noopener noreferrer">"github.com/MoiricDev ->"</a>
-                </div>
-            </header>
-
-            <div class="rail" role="tablist" aria-label="MoiricDev repositories" id="mrail">
-                {MoiricRepo::ALL.into_iter().enumerate().map(|(i, repo)| view! {
-                    <button type="button" class="rb" role="tab" data-m=repo.slug() aria-selected=if i == 0 { "true" } else { "false" }>
-                        {repo.name()}
-                        <small>{repo.layer_label()}</small>
-                    </button>
+        <div class="term" role="region" aria-label="Ask about my work">
+            <div class="term-top">"kennedy@mosoti.dev:~"</div>
+            <div class="term-log" id="term-log" role="log" tabindex="0" aria-label="Answers">
+                <div class="tline cmd">"$ whoami"</div>
+                <div class="tline">"Kennedy Mosoti. I keep servers running."</div>
+                <div class="tline needs-js">"Pick a question or type your own. I wrote the answers in advance, so if I haven't covered something, email me."</div>
+            </div>
+            <div class="term-chips needs-js">
+                {questions.into_iter().map(|q| view! {
+                    <button type="button" class="term-chip" data-cmd=q>{q}</button>
                 }).collect_view()}
             </div>
+            <form class="term-form needs-js" id="term-form">
+                <span aria-hidden="true">"$"</span>
+                <input class="term-input" id="term-input" type="text" aria-label="Your question" placeholder="Type a question" maxlength="200" autocomplete="off" autocapitalize="off" />
+                <button type="submit" class="term-send">"Ask"</button>
+            </form>
+        </div>
+    }
+}
 
-            <section class="stage">
-                <div class="stage-head">
-                    <h2 id="mt">"HexCore"</h2>
-                    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
-                        <span class="mstatus" id="mstat">"Active Development"</span>
+#[component]
+fn SafeUpdates() -> impl IntoView {
+    view! {
+        <section class="story" id="safe-updates">
+            <div class="wrap">
+                <h2>"Updating 3,000 servers without breaking them all"</h2>
+                <p>
+                    "Every update carries a risk that it has a mistake in it. Send it to every server at once and that mistake lands everywhere. So I try it on a small group, check that they are healthy, and only then update the rest in waves."
+                </p>
+                <div class="demo needs-js">
+                    <p class="demo-status" id="fstat" role="status">"3,000 servers are waiting for an update."</p>
+                    <canvas id="fleet" role="img" aria-label="A grid of 3,000 squares, one for each server, coloured by its state"></canvas>
+                    <div class="btns">
+                        <button type="button" class="btn" id="btn-staged">"Update in stages"</button>
+                        <button type="button" class="btn alt" id="btn-at-once">"Update all at once"</button>
+                    </div>
+                    <ul class="key">
+                        <li><i></i>"waiting"</li>
+                        <li><i class="mid"></i>"updating"</li>
+                        <li><i class="ok"></i>"healthy"</li>
+                        <li><i class="no"></i>"broken"</li>
+                        <li>"One square is one server. This is an illustration, not a real outage."</li>
+                    </ul>
+                </div>
+                <details>
+                    <summary>"The technical version"</summary>
+                    <p>
+                        "I split a monolithic SaltStack forwarder configuration into composable pieces and rolled it out across 3,000+ RHEL hosts, canary group first. The work included least-privilege systemd units, SELinux file labelling with fcontext and restorecon, and DNF patch checks on the canaries."
+                    </p>
+                </details>
+            </div>
+        </section>
+    }
+}
+
+#[component]
+fn FrozenRebuilds(st: SimState) -> impl IntoView {
+    view! {
+        <section class="story" id="frozen-rebuilds">
+            <div class="wrap">
+                <div class="split">
+                    <div>
+                        <h2>"Why rebuilds froze for 90 minutes"</h2>
+                        <p>
+                            "Rebuilding a server is a job run by two programs. One does the work and sends messages about its progress. The other is meant to read them."
+                        </p>
+                        <p>
+                            "It wasn't reading them. Messages piled up like letters behind a door until no more would fit, and then both programs sat waiting for each other. I found the cause and made the second program read as it goes."
+                        </p>
+                    </div>
+                    <div class="demo">
+                        <div id="mount-pipe"><RenderSpec spec=specs::pipe_spec(&st) /></div>
+                        <div class="btns needs-js" style="margin-top:14px">
+                            <button type="button" class="btn" id="btn-drain">"Start reading the messages"</button>
+                        </div>
                     </div>
                 </div>
-                <div class="ms" id="ms">"L1 · Sans-I/O agent runtime"</div>
-                <div id="mount-moiric"><RenderSpec spec=initial_spec width=640.0 /></div>
-                <div class="ctl" id="ctl"></div>
-                <p class="proj-desc" id="mplain">{MoiricRepo::HexCore.plain_summary()}</p>
-                <p id="md"></p>
-                <p class="inv2" id="mi"></p>
-                <div style="display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center">
-                    <a class="tl" id="mu" href="https://github.com/MoiricDev/HexCore" target="_blank" rel="noopener noreferrer">"source ->"</a>
-                    <button type="button" class="ghost" id="btn-inspect-ir">"view ir"</button>
-                    <a class="ghost" href="/">"<- kennedy.mosoti.dev"</a>
+                <div class="tallies">
+                    <Tally label="Before: 18 of 63 failed" failed=18 total=63 />
+                    <Tally label="After: 4 of 67 failed" failed=4 total=67 />
                 </div>
-            </section>
+                <details>
+                    <summary>"The technical version"</summary>
+                    <p>
+                        "A Python supervisor never drained its child process's output, so the OS pipe buffer filled, the child blocked in write(), and the supervisor waited on a process that could not exit. I added active draining, bounded I/O, explicit terminal states and safer retries. The stalls stopped, and failed transactions fell from 18/63 to 4/67 across comparable 30-day windows."
+                    </p>
+                </details>
+            </div>
+        </section>
+    }
+}
 
-            <aside class="ledger">
-                <div class="lh">
-                    <span>"Ledger · hash-chained"</span>
-                    <button type="button" class="ghost" id="led-clear" style="min-height:24px;padding:2px 9px">"clear"</button>
+#[component]
+fn Tally(label: &'static str, failed: usize, total: usize) -> impl IntoView {
+    view! {
+        <div>
+            <h3>{label}</h3>
+            <div class="tally" aria-hidden="true">
+                {(0..total).map(|i| view! { <i class=if i < failed { "no" } else { "ok" }></i> }).collect_view()}
+            </div>
+        </div>
+    }
+}
+
+#[component]
+fn Units(count: usize, #[prop(optional)] small: bool) -> impl IntoView {
+    view! {
+        <div class=if small { "units small" } else { "units" } aria-hidden="true">
+            {(0..count).map(|_| view! { <i></i> }).collect_view()}
+        </div>
+    }
+}
+
+#[component]
+fn MoreLogs() -> impl IntoView {
+    view! {
+        <section class="story" id="more-logs">
+            <div class="wrap split">
+                <div>
+                    <h2>"Making room for more records"</h2>
+                    <p>
+                        "Servers keep a running diary of what they do. When something breaks, that diary is how you find out why. The system that stores and searches it was outgrowing the machines it ran on, so I added more."
+                    </p>
+                    <p>
+                        "People read those records through dashboards. I also built a set of automatic checks, so a broken dashboard is caught before anyone relies on it."
+                    </p>
+                    <details>
+                        <summary>"The technical version"</summary>
+                        <p>
+                            "I expanded a distributed Splunk Enterprise deployment by 14 indexers and 2 search heads through configuration automation, scripted deterministic search-filter updates across 3,000+ Splunk roles in Python, and built a dashboard publishing pipeline that enforces 23 JSON validation rules."
+                        </p>
+                    </details>
                 </div>
-                <div id="led"></div>
-            </aside>
+                <dl class="facts">
+                    <div><dt>"14 machines added for storing records"</dt><dd><Units count=14 /></dd></div>
+                    <div><dt>"2 machines added for searching them"</dt><dd><Units count=2 /></dd></div>
+                    <div><dt>"23 checks before a dashboard goes live"</dt><dd><Units count=23 small=true /></dd></div>
+                </dl>
+            </div>
+        </section>
+    }
+}
+
+#[component]
+fn SilentFailures() -> impl IntoView {
+    view! {
+        <section class="story" id="silent-failures">
+            <div class="wrap">
+                <h2>"Catching the failures nobody notices"</h2>
+                <p>
+                    "Some problems make no noise. A setting changes, a server quietly drops out of monitoring, a security certificate runs out, and nobody knows until it matters. I went through 25,234 automation events to find where things no longer matched what they should be, then set up regular checks that look for it."
+                </p>
+                <details>
+                    <summary>"The technical version"</summary>
+                    <p>
+                        "I reconciled Logstash configurations against source truth using 25,234 Logstash and Kafka automation telemetry events, then scheduled recurring reports on host inventory, watcher state and certificate expiry."
+                    </p>
+                </details>
+            </div>
+        </section>
+    }
+}
+
+#[component]
+fn Job(
+    when: &'static str,
+    title: &'static str,
+    #[prop(default = "")] body: &'static str,
+) -> impl IntoView {
+    view! {
+        <div class="job">
+            <div class="when">{when}</div>
+            <div>
+                <h3>{title}</h3>
+                {(!body.is_empty()).then(|| view! { <p>{body}</p> })}
+            </div>
+        </div>
+    }
+}
+
+#[component]
+fn Experience() -> impl IntoView {
+    view! {
+        <section class="section wrap" id="experience">
+            <h2>"Experience"</h2>
+            <div class="jobs">
+                <Job when="Aug 2024 to now" title="Engineer, Observability & Infrastructure, NETbuilder" body="Everything above. I also lead investigations when incidents cross several systems, and take on-call escalations. I joined as an Associate Observability Engineer." />
+                <Job when="Jan 2024 to now" title="AI Code Evaluation Contractor, DataAnnotation" body="Occasional remote work. I review Python, JavaScript and SQL written by AI for mistakes, edge cases and clarity." />
+                <Job when="Jan to Nov 2023" title="Associate Solutions Architect, Amazon Web Services" body="Supported architecture reviews covering availability, security, scale and performance, and built cost tools for companies moving to the cloud. Based in Austin." />
+                <Job when="Dec 2022" title="B.S. in Software Engineering, University of Texas at Arlington" />
+                <Job when="May to Aug 2022" title="Software Engineering Intern, NCR Voyix" body="Built Python automation for testing mobile apps and checking releases." />
+                <Job when="Jul 2019 to May 2022" title="IT Help Desk Support, ServiceLink" body="Fixed application and account problems, using SQL queries and reports to track them down." />
+            </div>
+        </section>
+        <section class="section wrap" id="skills">
+            <h2>"Skills and certifications"</h2>
+            <dl class="skills">
+                <dt>"Languages"</dt>
+                <dd>"Python, Bash, SQL, JavaScript, and Rust in my own time"</dd>
+                <dt>"Servers"</dt>
+                <dd>"Red Hat Linux, SaltStack, systemd, SELinux, DNF, configuration management, REST APIs"</dd>
+                <dt>"Monitoring"</dt>
+                <dd>"Splunk Enterprise, SPL, Splunk HEC, Kafka, Logstash, incident analysis, and OpenTelemetry in my own time"</dd>
+                <dt>"Cloud"</dt>
+                <dd>"AWS, VMware vRA private cloud"</dd>
+                <dt>"Certified in"</dt>
+                <dd>"AWS Solutions Architect Associate, Splunk Admin, Splunk Core Power User, Splunk Core User, Cribl User"</dd>
+            </dl>
+        </section>
+    }
+}
+
+#[component]
+fn Projects() -> impl IntoView {
+    view! {
+        <section class="section wrap" id="projects">
+            <h2>"What I build outside work"</h2>
+            <div class="projects">
+                {MoiricRepo::ALL.into_iter().map(|repo| view! {
+                    <div>
+                        <h3>{repo.name()}</h3>
+                        <p>{repo.plain_summary()}</p>
+                        <ul class="links">
+                            <li><a href=format!("/moiric#{}", repo.slug()) aria-label=format!("Try {}", repo.name())>"Try it"</a></li>
+                            <li><a href=repo.repo_url() aria-label=format!("{} source code", repo.name())>"Source code"</a></li>
+                        </ul>
+                    </div>
+                }).collect_view()}
+            </div>
+        </section>
+    }
+}
+
+#[component]
+fn MoiricView(st: SimState) -> impl IntoView {
+    let first = MoiricRepo::HexCore;
+    view! {
+        <main>
+            <header class="mhead">
+                <div class="wrap">
+                    <h1>"Side projects"</h1>
+                    <p class="lead">"Six open-source tools I build in Rust under the name MoiricDev. Pick one to see what it does, then press the buttons to try the idea."</p>
+                </div>
+            </header>
+            <div class="mgrid wrap">
+                <div class="rail" role="group" aria-label="Projects" id="mrail">
+                    {MoiricRepo::ALL.into_iter().map(|repo| view! {
+                        <button type="button" class="rb" data-m=repo.slug() aria-pressed=if repo == first { "true" } else { "false" }>
+                            {repo.name()}
+                            <small>{repo.layer_label()}</small>
+                        </button>
+                    }).collect_view()}
+                </div>
+                <section class="stage" aria-label="Selected project">
+                    <h2 id="mt">{first.name()}</h2>
+                    <p id="mplain">{first.plain_summary()}</p>
+                    <p class="mstatus"><span id="mstat">{first.status_label()}</span>". "<a id="mu" href=first.repo_url()>"Source code"</a></p>
+                    <div id="mount-moiric"><RenderSpec spec=specs::repo_spec(&st) width=640.0 /></div>
+                    <div class="btns" id="ctl"></div>
+                    <div class="log needs-js">
+                        <h3>"What just happened"</h3>
+                        <div id="led" role="log" tabindex="0" aria-label="What just happened"></div>
+                    </div>
+                    <details>
+                        <summary>"The technical version"</summary>
+                        <p id="md"></p>
+                        <p id="mi"></p>
+                        <p><button type="button" class="btn alt needs-js" id="btn-inspect-ir">"Show the data behind this diagram"</button></p>
+                    </details>
+                </section>
+            </div>
         </main>
+        <dialog id="ir-dialog" aria-labelledby="ir-dlg-title">
+            <div class="dlg-head">
+                <strong id="ir-dlg-title">"Diagram data"</strong>
+                <button type="button" class="btn" id="ir-dlg-close">"Close"</button>
+            </div>
+            <pre class="dlg-pre" id="ir-dlg-json"></pre>
+        </dialog>
     }
 }

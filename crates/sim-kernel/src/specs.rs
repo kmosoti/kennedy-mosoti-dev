@@ -1,17 +1,14 @@
 use alloc::format;
 use alloc::string::String;
 use alloc::vec;
-use alloc::vec::Vec;
 use graph_ir::{
-    Direction, GraphEdge, GraphNode, LayerBand, MatrixCell, NodeShape, PipelineStep, Tone,
-    VisualSpec,
+    GraphEdge, GraphNode, LayerBand, MatrixCell, NodeShape, PipelineStep, Tone, VisualSpec,
 };
 
 use crate::{MoiricRepo, SimState};
 
 pub fn pipe_spec(st: &SimState) -> VisualSpec {
     let blocked = !st.drain && st.pipe_fill >= 0.99;
-    let kib = (st.pipe_fill * 64.0) as u32;
     let pipe_tone = if blocked {
         Tone::Bad
     } else if st.drain {
@@ -20,11 +17,11 @@ pub fn pipe_spec(st: &SimState) -> VisualSpec {
         Tone::Studio
     };
     let title = if st.drain {
-        String::from("drained · bounded I/O · exit 0")
+        String::from("Messages are being read, so the job can finish.")
     } else if blocked {
-        String::from("child blocked in write() · stall")
+        String::from("Full. Each program is now waiting for the other, forever.")
     } else {
-        format!("unread pipe: {kib} / 64")
+        String::from("The job is running, but nobody is reading its messages.")
     };
     VisualSpec::Pipeline {
         id: String::from("pipe-deadlock"),
@@ -33,31 +30,27 @@ pub fn pipe_spec(st: &SimState) -> VisualSpec {
         steps: vec![
             PipelineStep {
                 id: String::from("child"),
-                label: String::from("child proc"),
-                sub: String::from(if blocked {
-                    "blocked in write()"
-                } else {
-                    "writing stdout"
-                }),
+                label: String::from("Rebuild job"),
+                sub: String::from(if blocked { "stuck" } else { "sending messages" }),
                 tone: if blocked { Tone::Bad } else { Tone::Accent },
                 meter: None,
                 pulse: false,
             },
             PipelineStep {
                 id: String::from("buffer"),
-                label: String::from("kernel pipe"),
-                sub: format!("fill {}%", (st.pipe_fill * 100.0) as u32),
+                label: String::from("Waiting messages"),
+                sub: format!("{}% full", (st.pipe_fill * 100.0) as u32),
                 tone: pipe_tone,
                 meter: Some(st.pipe_fill),
                 pulse: false,
             },
             PipelineStep {
                 id: String::from("supervisor"),
-                label: String::from("supervisor"),
+                label: String::from("Controller"),
                 sub: String::from(if st.drain {
-                    "reading I/O"
+                    "reading them"
                 } else {
-                    "not reading"
+                    "not reading them"
                 }),
                 tone: if st.drain {
                     Tone::Accent
@@ -71,63 +64,6 @@ pub fn pipe_spec(st: &SimState) -> VisualSpec {
     }
 }
 
-pub fn topo_spec(st: &SimState, now_ms: u64) -> VisualSpec {
-    let t_ms = now_ms.saturating_sub(st.topo_offset_ms) % 14_000;
-    let mut nodes = Vec::with_capacity(20);
-    let mut edges = Vec::new();
-    for i in 0..4usize {
-        let nw = i >= 2;
-        nodes.push(GraphNode {
-            id: format!("sh{i}"),
-            layer: 0,
-            label: format!("SH{}", i + 1),
-            sub: String::new(),
-            tone: if nw { Tone::Accent } else { Tone::Neutral },
-            shape: NodeShape::Square,
-            meter: None,
-            hidden: nw && t_ms < 4_400 + (i as u64 - 2) * 450,
-        });
-    }
-    for i in 0..16usize {
-        let nw = i >= 2;
-        nodes.push(GraphNode {
-            id: format!("ix{i}"),
-            layer: 1,
-            label: format!("I{}", i + 1),
-            sub: String::new(),
-            tone: if nw { Tone::Accent } else { Tone::Neutral },
-            shape: NodeShape::Circle,
-            meter: None,
-            hidden: nw && t_ms < 600 + (i as u64 - 2) * 240,
-        });
-    }
-    for si in 0..4usize {
-        for ii in 0..16usize {
-            if (si + ii).is_multiple_of(3) || (si < 2 && ii < 2) {
-                edges.push(GraphEdge {
-                    from: format!("sh{si}"),
-                    to: format!("ix{ii}"),
-                    tone: Tone::Accent,
-                    dashed: false,
-                    active: true,
-                    bidir: false,
-                    label: None,
-                });
-            }
-        }
-    }
-    VisualSpec::Graph {
-        id: String::from("splunk-topo"),
-        direction_hint: Some(Direction::Down),
-        compact: true,
-        nodes,
-        edges,
-        footer: String::from(
-            "outline = existing nodes · teal = newly added (+14 indexers, +2 search heads)",
-        ),
-    }
-}
-
 pub fn repo_spec(st: &SimState) -> VisualSpec {
     match st.repo {
         MoiricRepo::HexCore => VisualSpec::Composite {
@@ -135,26 +71,26 @@ pub fn repo_spec(st: &SimState) -> VisualSpec {
             items: vec![
                 VisualSpec::Layers {
                     id: String::from("hexcore-zones"),
-                    title: format!("3-zone prefix cache · turn {}", st.hx_turn),
+                    title: format!("What the assistant has been told, turn {}", st.hx_turn),
                     bands: vec![
                         LayerBand {
                             id: String::from("z1"),
-                            label: String::from("Z1 invariants"),
-                            sub: String::from("frozen prefix"),
+                            label: String::from("Fixed rules"),
+                            sub: String::from("never change"),
                             tone: Tone::Accent,
                             weight: 1.0,
                         },
                         LayerBand {
                             id: String::from("z2"),
-                            label: String::from("Z2 committed"),
-                            sub: format!("{} cached", st.hx_cached_bytes),
+                            label: String::from("Earlier work"),
+                            sub: format!("{} bytes reused", st.hx_cached_bytes),
                             tone: Tone::Accent,
                             weight: 1.5,
                         },
                         LayerBand {
                             id: String::from("z3"),
-                            label: String::from("Z3 draft"),
-                            sub: format!("turn {}", st.hx_turn),
+                            label: String::from("This turn"),
+                            sub: String::from("still a draft"),
                             tone: Tone::Studio,
                             weight: 1.0,
                         },
@@ -163,33 +99,33 @@ pub fn repo_spec(st: &SimState) -> VisualSpec {
                 VisualSpec::Pipeline {
                     id: String::from("hexcore-flow"),
                     title: String::from(
-                        "pre-image exit != 0 -> patched exit == 0 required to verify",
+                        "A fix only counts if a test fails before it and passes after it",
                     ),
                     conduit_tone: Tone::Accent,
                     steps: vec![
                         PipelineStep {
                             id: String::from("model"),
-                            label: String::from("Model"),
-                            sub: String::from("proposes"),
+                            label: String::from("AI assistant"),
+                            sub: String::from("suggests a fix"),
                             tone: Tone::Studio,
                             meter: None,
                             pulse: false,
                         },
                         PipelineStep {
                             id: String::from("kernel"),
-                            label: String::from("Kernel"),
-                            sub: String::from("no_std"),
+                            label: String::from("HexCore"),
+                            sub: String::from("checks the rules"),
                             tone: Tone::Accent,
                             meter: None,
                             pulse: false,
                         },
                         PipelineStep {
                             id: String::from("bb"),
-                            label: String::from("Blackboard"),
+                            label: String::from("Known facts"),
                             sub: if st.hx_facts_valid {
-                                format!("digest {}", st.hx_digest)
+                                format!("for code {}", st.hx_digest)
                             } else {
-                                String::from("invalidated")
+                                String::from("out of date")
                             },
                             tone: if st.hx_facts_valid {
                                 Tone::Accent
@@ -201,8 +137,12 @@ pub fn repo_spec(st: &SimState) -> VisualSpec {
                         },
                         PipelineStep {
                             id: String::from("warrant"),
-                            label: String::from("Warrant"),
-                            sub: st.hx_warrant.clone(),
+                            label: String::from("Proof"),
+                            sub: String::from(match st.hx_warrant.as_str() {
+                                "verified" => "test passed",
+                                "invalidated" => "needs redoing",
+                                _ => "not yet",
+                            }),
                             tone: match st.hx_warrant.as_str() {
                                 "verified" => Tone::Accent,
                                 "invalidated" => Tone::Bad,
@@ -224,24 +164,28 @@ pub fn repo_spec(st: &SimState) -> VisualSpec {
                     "daemon",
                     0,
                     "HexCore",
-                    &st.ml_approval,
+                    match st.ml_approval.as_str() {
+                        "pending" => "wants approval",
+                        "approved" => "approved",
+                        _ => "working",
+                    },
                     if st.ml_approval == "pending" {
                         Tone::Studio
                     } else {
                         Tone::Accent
                     },
                 ),
-                gnode("bridge", 1, "milieu-bridge", "UDS protocol", Tone::Studio),
-                gnode("tui", 2, "milieu-tui", "Ratatui", Tone::Accent),
-                gnode("gw", 2, "gateway", "HTTP + SSE", Tone::Accent),
+                gnode("bridge", 1, "Milieu", "passes it on", Tone::Studio),
+                gnode("tui", 2, "Terminal app", "review here", Tone::Accent),
+                gnode("gw", 2, "Web page", "or here", Tone::Accent),
                 gnode(
                     "vcr",
                     2,
-                    "MILIEU_VCR",
+                    "Recording",
                     if st.ml_vcr_playing {
-                        "replaying"
+                        "playing back"
                     } else {
-                        "cassette"
+                        "saved session"
                     },
                     if st.ml_vcr_playing {
                         Tone::Studio
@@ -281,7 +225,7 @@ pub fn repo_spec(st: &SimState) -> VisualSpec {
                 ),
             ],
             footer: String::from(
-                "HexCore owns policy and approvals; Milieu projects typed protocol streams",
+                "HexCore makes the rules. Milieu shows a person what is happening.",
             ),
         },
         MoiricRepo::Nomos => {
@@ -302,7 +246,7 @@ pub fn repo_spec(st: &SimState) -> VisualSpec {
                     let drifted = st.nm_drift.contains(&i);
                     MatrixCell {
                         id: format!("u{i}"),
-                        label: format!("u{i:02}"),
+                        label: format!("{}", i + 1),
                         tone: if drifted { Tone::Studio } else { Tone::Accent },
                         jitter: drifted,
                         ray: drifted && (2_500..3_500).contains(&t),
@@ -313,14 +257,16 @@ pub fn repo_spec(st: &SimState) -> VisualSpec {
             VisualSpec::Matrix {
                 id: String::from("nomos-matrix"),
                 phases: vec![
-                    String::from("observe"),
+                    String::from("look"),
                     String::from("plan"),
-                    String::from("enforce"),
-                    String::from("verify"),
+                    String::from("fix"),
+                    String::from("check"),
                 ],
                 active_phase,
                 cells,
-                caption: String::from("desired state: 24 units · amber = drift · ring = verified"),
+                caption: String::from(
+                    "24 settings on one server. Green is correct, blue has changed, a ring means it was checked.",
+                ),
             }
         }
         MoiricRepo::FabricO11y => VisualSpec::Graph {
@@ -328,21 +274,21 @@ pub fn repo_spec(st: &SimState) -> VisualSpec {
             direction_hint: None,
             compact: false,
             nodes: vec![
-                gnode("h1", 0, "host-1", "logs/metrics", Tone::Accent),
-                gnode("h2", 0, "host-2", "traces", Tone::Accent),
-                gnode("h3", 0, "host-3", "cgroup v2", Tone::Accent),
-                gnode("h4", 0, "host-4", "receipts", Tone::Accent),
+                gnode("h1", 0, "Server 1", "logs", Tone::Accent),
+                gnode("h2", 0, "Server 2", "timings", Tone::Accent),
+                gnode("h3", 0, "Server 3", "memory use", Tone::Accent),
+                gnode("h4", 0, "Server 4", "job results", Tone::Accent),
                 GraphNode {
                     id: String::from("spindle"),
                     layer: 1,
-                    label: String::from("Spindle WAL"),
-                    sub: format!("{} / 40 segs", st.fb_queue as u32),
+                    label: String::from("Local store"),
+                    sub: format!("{} of 40 waiting", st.fb_queue as u32),
                     tone: Tone::Studio,
                     shape: NodeShape::Box,
                     meter: Some(st.fb_queue / 40.0),
                     hidden: false,
                 },
-                gnode("server", 2, "Fabric Server", "retain / query", Tone::Accent),
+                gnode("server", 2, "Main store", "keep and search", Tone::Accent),
             ],
             edges: vec![
                 gedge("h1", "spindle", Tone::Accent, false, true, false, None),
@@ -361,16 +307,16 @@ pub fn repo_spec(st: &SimState) -> VisualSpec {
                     !st.fb_link_cut,
                     !st.fb_link_cut,
                     Some(if st.fb_link_cut {
-                        "link down"
+                        "cut off"
                     } else {
-                        "SSH ack"
+                        "connected"
                     }),
                 ),
             ],
             footer: String::from(if st.fb_link_cut {
-                "link down · buffering durably in Spindle"
+                "The connection is down. Records wait in the local store."
             } else {
-                "custody ledger isolated per origin · SSH tunnel active"
+                "Records are sent on as soon as they arrive."
             }),
         },
         MoiricRepo::Realms => VisualSpec::Graph {
@@ -378,14 +324,14 @@ pub fn repo_spec(st: &SimState) -> VisualSpec {
             direction_hint: None,
             compact: false,
             nodes: vec![
-                gnode("e1", 0, "ev-01", "pinned", Tone::Accent),
-                gnode("e2", 0, "ev-02", "pinned", Tone::Accent),
-                gnode("e3", 0, "ev-03", "pinned", Tone::Accent),
+                gnode("e1", 0, "Evidence 1", "locked", Tone::Accent),
+                gnode("e2", 0, "Evidence 2", "locked", Tone::Accent),
+                gnode("e3", 0, "Evidence 3", "locked", Tone::Accent),
                 gnode(
                     "gate",
                     1,
-                    "Lean 4 / Z3",
-                    "cite invariant",
+                    "Checker",
+                    "needs a source",
                     if st.rm_rejected > 0 {
                         Tone::Bad
                     } else {
@@ -395,15 +341,15 @@ pub fn repo_spec(st: &SimState) -> VisualSpec {
                 gnode(
                     "mA",
                     2,
-                    "Monograph A",
-                    &format!("v{} · {} claims", st.rm_edition_a, st.rm_claims_a),
+                    "Document A",
+                    &format!("v{}, {} claims", st.rm_edition_a, st.rm_claims_a),
                     Tone::Accent,
                 ),
                 gnode(
                     "mB",
                     2,
-                    "Monograph B",
-                    &format!("v{} · {} claims", st.rm_edition_b, st.rm_claims_b),
+                    "Document B",
+                    &format!("v{}, {} claims", st.rm_edition_b, st.rm_claims_b),
                     Tone::Neutral,
                 ),
             ],
@@ -414,7 +360,10 @@ pub fn repo_spec(st: &SimState) -> VisualSpec {
                 gedge("gate", "mA", Tone::Accent, false, true, false, None),
                 gedge("gate", "mB", Tone::Neutral, false, true, false, None),
             ],
-            footer: format!("shared immutable evidence · rejected={}", st.rm_rejected),
+            footer: format!(
+                "Both documents share the same evidence. Claims rejected: {}",
+                st.rm_rejected
+            ),
         },
         MoiricRepo::Hephaestus => VisualSpec::Graph {
             id: String::from("hephaestus-storage"),
@@ -424,29 +373,29 @@ pub fn repo_spec(st: &SimState) -> VisualSpec {
                 gnode(
                     "jj",
                     0,
-                    "jj-lib",
-                    &format!("commit {}", st.hp_commit_hash),
+                    "Code change",
+                    &format!("id {}", st.hp_commit_hash),
                     Tone::Accent,
                 ),
                 gnode(
                     "wal",
                     1,
-                    "SQLite WAL",
-                    &format!("dedup={} · LTX1", st.hp_deduped),
+                    "Index",
+                    &format!("repeats skipped: {}", st.hp_deduped),
                     Tone::Studio,
                 ),
                 gnode(
                     "cas",
                     2,
-                    "GRNB0002 CAS",
+                    "Storage",
                     &format!("{} bundles", st.hp_bundles),
                     Tone::Accent,
                 ),
                 gnode(
                     "mmr",
                     2,
-                    "MMR Logs",
-                    &format!("{} verdicts", st.hp_observations),
+                    "Check log",
+                    &format!("{} checks", st.hp_observations),
                     Tone::Neutral,
                 ),
             ],
@@ -458,13 +407,13 @@ pub fn repo_spec(st: &SimState) -> VisualSpec {
                     false,
                     true,
                     false,
-                    Some("FastCDC"),
+                    Some("split up"),
                 ),
                 gedge("wal", "cas", Tone::Accent, false, true, false, None),
                 gedge("wal", "mmr", Tone::Neutral, false, true, false, None),
             ],
             footer: format!(
-                "commit hash {} unchanged as verdicts append",
+                "Change {} keeps the same id however many checks are added",
                 st.hp_commit_hash
             ),
         },

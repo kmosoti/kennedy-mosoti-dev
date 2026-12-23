@@ -48,22 +48,24 @@ async fn serves_ssr_pages_with_zstd_and_no_brotli() {
     assert!(m_html.contains("HexCore"));
     assert!(m_html.contains("Hephaestus"));
 
-    let font_res = app
-        .oneshot(
-            Request::get("/fonts/inconsolata.woff2")
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-    assert_eq!(font_res.status(), StatusCode::OK);
-    assert_eq!(
-        font_res
-            .headers()
-            .get(header::CONTENT_TYPE)
-            .and_then(|v| v.to_str().ok()),
-        Some("font/woff2")
-    );
+    assert!(html.contains("property=\"og:title\""));
+
+    for path in ["/fonts/inconsolata.woff2", "/fonts/schibsted-grotesk.woff2"] {
+        assert!(html.contains(path));
+        let font_res = app
+            .clone()
+            .oneshot(Request::get(path).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(font_res.status(), StatusCode::OK);
+        assert_eq!(
+            font_res
+                .headers()
+                .get(header::CONTENT_TYPE)
+                .and_then(|v| v.to_str().ok()),
+            Some("font/woff2")
+        );
+    }
 }
 
 #[tokio::test]

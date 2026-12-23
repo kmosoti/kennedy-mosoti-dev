@@ -3,6 +3,7 @@
 
 extern crate alloc;
 
+pub mod rollout;
 pub mod specs;
 
 use alloc::format;
@@ -63,12 +64,12 @@ impl MoiricRepo {
 
     pub fn layer_label(self) -> &'static str {
         match self {
-            Self::HexCore => "L1 · Sans-I/O agent runtime",
-            Self::Milieu => "L2 · Human-agent workbench",
-            Self::Nomos => "L3 · Desired-state host control",
-            Self::FabricO11y => "L4 · Host & agent telemetry",
-            Self::Realms => "L5 · Knowledge platform",
-            Self::Hephaestus => "L6 · Authoritative jj-lib storage",
+            Self::HexCore => "AI coding assistants",
+            Self::Milieu => "Approving AI actions",
+            Self::Nomos => "Server setup",
+            Self::FabricO11y => "Server monitoring",
+            Self::Realms => "Technical documents",
+            Self::Hephaestus => "Version history",
         }
     }
 
@@ -85,28 +86,30 @@ impl MoiricRepo {
 
     pub fn status_label(self) -> &'static str {
         match self {
-            Self::Hephaestus => "Released Alpha · v0.1.0-alpha.1",
-            _ => "Active Development",
+            Self::Hephaestus => "Early release, v0.1.0-alpha.1",
+            _ => "In development",
         }
     }
 
     pub fn plain_summary(self) -> &'static str {
         match self {
             Self::HexCore => {
-                "Deterministic state machine that keeps AI coding agents verifiable and bounded"
+                "Makes an AI coding assistant prove its fix works before anyone trusts it."
             }
-            Self::Milieu => "Terminal & web workbench for reviewing and approving agent actions",
+            Self::Milieu => {
+                "A screen where a person reviews and approves what an AI assistant wants to do."
+            }
             Self::Nomos => {
-                "Keeps Linux servers matching their declared configuration and rolls back bad changes"
+                "Keeps Linux servers set up the way you asked, and puts them right when something changes."
             }
             Self::FabricO11y => {
-                "Collects server logs, metrics, and traces without losing data when networks drop"
+                "Collects activity records from servers without losing any when the network drops."
             }
             Self::Realms => {
-                "Publishes living technical documents where every claim links to verified evidence"
+                "Publishes technical documents where every claim has to link to its evidence."
             }
             Self::Hephaestus => {
-                "Content-addressed storage backend for Jujutsu repositories with audit proofs"
+                "Stores the history of a code project, keeps only one copy of repeated data, and records every check."
             }
         }
     }
@@ -138,7 +141,6 @@ pub enum CoreInput {
     SetSite(SiteView),
     SelectRepo(MoiricRepo),
     ToggleDrain,
-    ReplayTopo { now_ms: u64 },
     Action(RepoAction),
     Tick { dt_ms: u32, now_ms: u64 },
 }
@@ -162,7 +164,6 @@ pub struct SimState {
     pub repo: MoiricRepo,
     pub drain: bool,
     pub pipe_fill: f32,
-    pub topo_offset_ms: u64,
     pub hx_turn: u32,
     pub hx_cached_bytes: u32,
     pub hx_digest: String,
@@ -198,7 +199,6 @@ impl Default for SimState {
             repo: MoiricRepo::HexCore,
             drain: false,
             pipe_fill: 0.28,
-            topo_offset_ms: 0,
             hx_turn: 1,
             hx_cached_bytes: 3183,
             hx_digest: String::from("a4c910"),
@@ -235,13 +235,12 @@ pub fn step(state: &mut SimState, input: CoreInput) -> Vec<EffectCommand> {
         CoreInput::SetSite(site) => state.site = site,
         CoreInput::SelectRepo(repo) => {
             state.repo = repo;
-            push_ledger(state, format!("mount {}", repo.slug()), &mut effects);
+            push_ledger(state, format!("Opened {}", repo.name()), &mut effects);
         }
         CoreInput::ToggleDrain => {
             state.drain = !state.drain;
             state.pipe_fill = if state.drain { 0.12 } else { 0.25 };
         }
-        CoreInput::ReplayTopo { now_ms } => state.topo_offset_ms = now_ms,
         CoreInput::Action(action) => apply_action(state, action, &mut effects),
         CoreInput::Tick { dt_ms, .. } => {
             let dt = (dt_ms.min(100) as f32) / 1000.0;
@@ -273,7 +272,7 @@ pub fn step(state: &mut SimState, input: CoreInput) -> Vec<EffectCommand> {
                     ];
                     push_ledger(
                         state,
-                        String::from("nomos observe · drift detected"),
+                        String::from("Found settings that have changed"),
                         &mut effects,
                     );
                 }
@@ -281,7 +280,7 @@ pub fn step(state: &mut SimState, input: CoreInput) -> Vec<EffectCommand> {
                     state.nm_drift.clear();
                     push_ledger(
                         state,
-                        String::from("nomos verify · 24/24 units match"),
+                        String::from("Checked again, all 24 settings match"),
                         &mut effects,
                     );
                 }
@@ -299,7 +298,7 @@ fn apply_action(state: &mut SimState, action: RepoAction, effects: &mut Vec<Effe
             push_ledger(
                 state,
                 format!(
-                    "hexcore turn {} · {}B cached",
+                    "Turn {}, {} bytes reused from earlier",
                     state.hx_turn, state.hx_cached_bytes
                 ),
                 effects,
@@ -310,7 +309,7 @@ fn apply_action(state: &mut SimState, action: RepoAction, effects: &mut Vec<Effe
             state.hx_facts_valid = true;
             push_ledger(
                 state,
-                String::from("hexcore warrant minted · pre!=0 -> post==0"),
+                String::from("Test failed before the fix and passed after it"),
                 effects,
             );
         }
@@ -321,7 +320,10 @@ fn apply_action(state: &mut SimState, action: RepoAction, effects: &mut Vec<Effe
             state.hx_warrant = String::from("invalidated");
             push_ledger(
                 state,
-                format!("hexcore digest {} · facts invalidated", state.hx_digest),
+                format!(
+                    "Code changed ({}), so the old proof no longer counts",
+                    state.hx_digest
+                ),
                 effects,
             );
         }
@@ -329,7 +331,7 @@ fn apply_action(state: &mut SimState, action: RepoAction, effects: &mut Vec<Effe
             state.ml_approval = String::from("pending");
             push_ledger(
                 state,
-                String::from("milieu approval requested over UDS"),
+                String::from("The assistant asked for approval"),
                 effects,
             );
         }
@@ -338,18 +340,22 @@ fn apply_action(state: &mut SimState, action: RepoAction, effects: &mut Vec<Effe
                 state.ml_approval = String::from("approved");
                 push_ledger(
                     state,
-                    String::from("milieu approval committed by HexCore"),
+                    String::from("Approved, the assistant can carry on"),
                     effects,
                 );
             } else {
-                push_ledger(state, String::from("milieu no pending approval"), effects);
+                push_ledger(
+                    state,
+                    String::from("Nothing is waiting for approval"),
+                    effects,
+                );
             }
         }
         RepoAction::MilieuReplayVcr => {
             state.ml_vcr_playing = true;
             push_ledger(
                 state,
-                String::from("milieu MILIEU_VCR replay started"),
+                String::from("Playing back a recorded session"),
                 effects,
             );
         }
@@ -357,57 +363,49 @@ fn apply_action(state: &mut SimState, action: RepoAction, effects: &mut Vec<Effe
             state.nm_trace_only = false;
             state.nm_drift = alloc::vec![2, 7, 13, 19];
             state.nm_time_ms = 1_600;
-            push_ledger(
-                state,
-                String::from("nomos drift injected on 4 units"),
-                effects,
-            );
+            push_ledger(state, String::from("Changed 4 settings by hand"), effects);
         }
         RepoAction::NomosTrace => {
             state.nm_trace_only = true;
             state.nm_time_ms = 2_600;
             push_ledger(
                 state,
-                String::from("nomos trace · dry run (no mutation)"),
+                String::from("Checked only, nothing was touched"),
                 effects,
             );
         }
         RepoAction::NomosEnforce => {
             if state.nm_drift.is_empty() {
-                push_ledger(
-                    state,
-                    String::from("nomos enforce · 0 actions (no-op)"),
-                    effects,
-                );
+                push_ledger(state, String::from("Nothing to fix"), effects);
             } else {
                 state.nm_trace_only = false;
                 state.nm_drift.clear();
                 state.nm_time_ms = 5_100;
-                push_ledger(
-                    state,
-                    String::from("nomos enforce · 24/24 verified"),
-                    effects,
-                );
+                push_ledger(state, String::from("Fixed, all 24 settings match"), effects);
             }
         }
         RepoAction::FabricToggleLink => {
             state.fb_link_cut = !state.fb_link_cut;
             let msg = if state.fb_link_cut {
-                String::from("fabric link down · Spindle buffering")
+                String::from("Connection lost, records are kept locally")
             } else {
-                String::from("fabric link restored · draining queue")
+                String::from("Connection back, sending what was kept")
             };
             push_ledger(state, msg, effects);
         }
         RepoAction::RealmsPublishCited => {
             state.rm_claims_a += 1;
-            push_ledger(state, String::from("realms cited claim verified"), effects);
+            push_ledger(
+                state,
+                String::from("Claim accepted, it has a source"),
+                effects,
+            );
         }
         RepoAction::RealmsSubmitUncited => {
             state.rm_rejected += 1;
             push_ledger(
                 state,
-                String::from("realms uncited claim rejected"),
+                String::from("Claim rejected, it has no source"),
                 effects,
             );
         }
@@ -416,7 +414,7 @@ fn apply_action(state: &mut SimState, action: RepoAction, effects: &mut Vec<Effe
             push_ledger(
                 state,
                 format!(
-                    "realms Monograph A cut v{} (B unchanged)",
+                    "Published version {} of document A, document B is unchanged",
                     state.rm_edition_a
                 ),
                 effects,
@@ -428,7 +426,7 @@ fn apply_action(state: &mut SimState, action: RepoAction, effects: &mut Vec<Effe
             state.hp_digest = format!("{:08x}", fnv1a_32(raw.as_bytes()))[..6].into();
             push_ledger(
                 state,
-                format!("hephaestus stored GRNB0002 {}", state.hp_digest),
+                format!("Saved new data as {}", state.hp_digest),
                 effects,
             );
         }
@@ -436,7 +434,10 @@ fn apply_action(state: &mut SimState, action: RepoAction, effects: &mut Vec<Effe
             state.hp_deduped += 1;
             push_ledger(
                 state,
-                format!("hephaestus dedup=true · {}", state.hp_digest),
+                format!(
+                    "Already have {}, so nothing extra was stored",
+                    state.hp_digest
+                ),
                 effects,
             );
         }
@@ -445,7 +446,7 @@ fn apply_action(state: &mut SimState, action: RepoAction, effects: &mut Vec<Effe
             push_ledger(
                 state,
                 format!(
-                    "hephaestus obs #{} bound to {} (unchanged)",
+                    "Recorded check {} against {}, history is unchanged",
                     state.hp_observations, state.hp_commit_hash
                 ),
                 effects,
@@ -480,7 +481,6 @@ mod tests {
     fn all_projected_specs_validate() {
         let mut st = SimState::default();
         assert!(graph_ir::validate(&specs::pipe_spec(&st)).is_ok());
-        assert!(graph_ir::validate(&specs::topo_spec(&st, 10_000)).is_ok());
         for repo in MoiricRepo::ALL {
             st.repo = repo;
             assert!(
@@ -497,7 +497,7 @@ mod tests {
         let fx = step(&mut st, CoreInput::Action(RepoAction::NomosEnforce));
         assert_eq!(fx.len(), 1);
         let EffectCommand::LedgerAppended(entry) = &fx[0];
-        assert!(entry.message.contains("no-op"));
+        assert!(entry.message.contains("Nothing to fix"));
     }
 
     #[test]

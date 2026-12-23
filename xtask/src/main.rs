@@ -231,10 +231,13 @@ fn cmd_build_wasm() -> ExitCode {
     let js_bytes = fs::read(pkg_dir.join("web_wasm.js")).expect("read web_wasm.js");
     let font_bytes = fs::read(root.join("crates/web-server/assets/inconsolata.woff2"))
         .expect("read inconsolata.woff2");
+    let font_sans_bytes = fs::read(root.join("crates/web-server/assets/schibsted-grotesk.woff2"))
+        .expect("read schibsted-grotesk.woff2");
 
     let wasm_name = format!("web_wasm_bg.{}.wasm", short_sha256(&wasm_bytes));
     let js_name = format!("web_wasm.{}.js", short_sha256(&js_bytes));
     let font_name = format!("inconsolata.{}.woff2", short_sha256(&font_bytes));
+    let font_sans_name = format!("schibsted-grotesk.{}.woff2", short_sha256(&font_sans_bytes));
     let hashed_init_src = format!(
         "import init from '/static/{js_name}';\ninit({{ module_or_path: '/static/{wasm_name}' }});\n"
     );
@@ -245,6 +248,7 @@ fn cmd_build_wasm() -> ExitCode {
         (&js_name, js_bytes.as_slice()),
         (&init_name, hashed_init_src.as_bytes()),
         (&font_name, font_bytes.as_slice()),
+        (&font_sans_name, font_sans_bytes.as_slice()),
     ] {
         if let Err(e) = write_precompressed(&static_dir.join(name), bytes) {
             eprintln!("{e}");
@@ -253,7 +257,7 @@ fn cmd_build_wasm() -> ExitCode {
     }
 
     let manifest = format!(
-        "{{\"init_js\":\"/static/{init_name}\",\"font_woff2\":\"/static/{font_name}\",\"wasm\":\"/static/{wasm_name}\",\"wasm_js\":\"/static/{js_name}\"}}\n"
+        "{{\"init_js\":\"/static/{init_name}\",\"font_woff2\":\"/static/{font_name}\",\"font_sans_woff2\":\"/static/{font_sans_name}\",\"wasm\":\"/static/{wasm_name}\",\"wasm_js\":\"/static/{js_name}\"}}\n"
     );
     if let Err(e) = fs::write(static_dir.join("manifest.json"), manifest) {
         eprintln!("write manifest.json: {e}");

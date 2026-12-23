@@ -1,4 +1,4 @@
-use crate::dom_render::{animate_packets, esc, render_graph_svg, render_tier1_html};
+use crate::dom_render::{animate_packets, render_graph_svg, render_tier1_html};
 use crate::{RuntimeCtx, el_by_id, trace};
 use sim_kernel::{CoreInput, EffectCommand, LedgerEntry, MoiricRepo, RepoAction, SiteView, specs};
 use std::cell::RefCell;
@@ -82,22 +82,9 @@ pub fn wire(ctx: &Rc<RefCell<RuntimeCtx>>) {
         cb.forget();
     }
 
-    if let Some(btn) = el_by_id(&doc, "led-clear") {
-        let ctx_c = Rc::clone(ctx);
-        let cb = Closure::<dyn FnMut()>::new(move || {
-            let mut c = ctx_c.borrow_mut();
-            c.state.ledger.clear();
-            c.state.ledger_seq = 0;
-            c.state.ledger_prev = String::from("00000000");
-            if let Some(led) = el_by_id(&c.doc, "led") {
-                led.set_inner_html("");
-            }
-        });
-        let _ = btn.add_event_listener_with_callback("click", cb.as_ref().unchecked_ref());
-        cb.forget();
-    }
-
-    select_repo(ctx, MoiricRepo::HexCore);
+    let hash = ctx.borrow().win.location().hash().unwrap_or_default();
+    let first = repo_from_slug(hash.trim_start_matches('#')).unwrap_or(MoiricRepo::HexCore);
+    select_repo(ctx, first);
 }
 
 fn repo_from_slug(slug: &str) -> Option<MoiricRepo> {
@@ -110,50 +97,53 @@ fn repo_details(repo: MoiricRepo) -> (&'static str, &'static str, Vec<(&'static 
             "State-machine agent runtime in no_std Rust. Takes a CoreInput, steps through nine phases, and emits EffectCommand descriptors with no clock, filesystem, or sockets.",
             "Verified requires an OracleWarrantProof (pre-image exit != 0, patched exit == 0).",
             vec![
-                ("run turn", RepoAction::HexCoreTurn),
-                ("mint warrant", RepoAction::HexCoreWarrant),
-                ("mutate digest", RepoAction::HexCoreMutateDigest),
+                ("Take a turn", RepoAction::HexCoreTurn),
+                ("Prove the fix", RepoAction::HexCoreWarrant),
+                ("Change the code", RepoAction::HexCoreMutateDigest),
             ],
         ),
         MoiricRepo::Milieu => (
             "Client workbench for a headless HexCore daemon. milieu-bridge speaks hexcore-protocol over a Unix domain socket with MILIEU_VCR replay, driving a Ratatui TUI and loopback SSE gateway.",
             "HexCore owns policy and approvals; Milieu renders typed protocol streams.",
             vec![
-                ("request approval", RepoAction::MilieuRequestApproval),
-                ("approve", RepoAction::MilieuApprove),
-                ("replay vcr", RepoAction::MilieuReplayVcr),
+                ("Ask for approval", RepoAction::MilieuRequestApproval),
+                ("Approve", RepoAction::MilieuApprove),
+                ("Play a recording", RepoAction::MilieuReplayVcr),
             ],
         ),
         MoiricRepo::Nomos => (
             "Compares live Linux host state (D-Bus, netlink, systemd) against a compiled Canon, builds a deterministic DAG in nomos-warp, and checks observed postconditions after apply.",
             "trace reports drift without touching the host; repeat enforce on a converged host is a no-op.",
             vec![
-                ("inject drift", RepoAction::NomosInjectDrift),
-                ("run trace", RepoAction::NomosTrace),
-                ("enforce now", RepoAction::NomosEnforce),
+                ("Change some settings", RepoAction::NomosInjectDrift),
+                ("Only check", RepoAction::NomosTrace),
+                ("Fix it now", RepoAction::NomosEnforce),
             ],
         ),
         MoiricRepo::FabricO11y => (
             "Linux host and agent observability toolkit separating local Spindle custody logs from canonical query projections over authenticated SSH tunnels.",
             "Telemetry stays buffered in Spindle across dropped links until the projection catches up.",
-            vec![("cut link", RepoAction::FabricToggleLink)],
+            vec![("Cut the connection", RepoAction::FabricToggleLink)],
         ),
         MoiricRepo::Realms => (
             "Living Monographs compose claims over a shared, versioned body of immutable evidence behind Lean 4 and Z3 publication checks.",
             "Every published claim links back to a pinned evidence reference.",
             vec![
-                ("publish cited", RepoAction::RealmsPublishCited),
-                ("submit uncited", RepoAction::RealmsSubmitUncited),
-                ("cut edition", RepoAction::RealmsCutEdition),
+                ("Add a claim with a source", RepoAction::RealmsPublishCited),
+                ("Add a claim without one", RepoAction::RealmsSubmitUncited),
+                ("Publish a new version", RepoAction::RealmsCutEdition),
             ],
         ),
         MoiricRepo::Hephaestus => (
             "Jujutsu (jj-lib) storage backend with FastCDC BLAKE3 chunks in GRNB0002 Zstd bundles, SQLite WAL LTX1 snapshots, and orthogonal MMR audit logs. Released alpha (v0.1.0-alpha.1).",
             "Decision and Observation proofs attach without rewriting commit hashes.",
             vec![
-                ("write bundle", RepoAction::HephaestusWriteBundle),
-                ("retry digest", RepoAction::HephaestusRetryDigest),
-                ("attach verdict", RepoAction::HephaestusAttachVerdict),
+                ("Save new data", RepoAction::HephaestusWriteBundle),
+                (
+                    "Save the same data again",
+                    RepoAction::HephaestusRetryDigest,
+                ),
+                ("Record a check", RepoAction::HephaestusAttachVerdict),
             ],
         ),
     }
@@ -173,7 +163,7 @@ pub fn select_repo(ctx: &Rc<RefCell<RuntimeCtx>>, repo: MoiricRepo) {
                     && let Ok(el) = n.dyn_into::<web_sys::Element>()
                 {
                     let sel = el.get_attribute("data-m").is_some_and(|s| s == repo.slug());
-                    let _ = el.set_attribute("aria-selected", if sel { "true" } else { "false" });
+                    let _ = el.set_attribute("aria-pressed", if sel { "true" } else { "false" });
                 }
             }
         }
@@ -182,14 +172,6 @@ pub fn select_repo(ctx: &Rc<RefCell<RuntimeCtx>>, repo: MoiricRepo) {
         }
         if let Some(e) = el_by_id(&c.doc, "mstat") {
             e.set_text_content(Some(repo.status_label()));
-            e.set_class_name(if repo == MoiricRepo::Hephaestus {
-                "mstatus alpha"
-            } else {
-                "mstatus"
-            });
-        }
-        if let Some(e) = el_by_id(&c.doc, "ms") {
-            e.set_text_content(Some(repo.layer_label()));
         }
         if let Some(e) = el_by_id(&c.doc, "mplain") {
             e.set_text_content(Some(repo.plain_summary()));
@@ -211,10 +193,10 @@ pub fn select_repo(ctx: &Rc<RefCell<RuntimeCtx>>, repo: MoiricRepo) {
         for (label, action) in btns {
             if let Ok(b) = doc.create_element("button") {
                 let _ = b.set_attribute("type", "button");
-                b.set_class_name("ghost");
+                b.set_class_name("btn");
                 let text =
                     if action == RepoAction::FabricToggleLink && ctx.borrow().state.fb_link_cut {
-                        "restore link"
+                        "Reconnect"
                     } else {
                         label
                     };
@@ -238,9 +220,9 @@ pub fn select_repo(ctx: &Rc<RefCell<RuntimeCtx>>, repo: MoiricRepo) {
                     c.last_moiric_sig.clear();
                     if action == RepoAction::FabricToggleLink {
                         let txt = if c.state.fb_link_cut {
-                            "restore link"
+                            "Reconnect"
                         } else {
-                            "cut link"
+                            "Cut the connection"
                         };
                         if let Some(el) =
                             el_by_id(&c.doc, "ctl").and_then(|ct| ct.first_element_child())
@@ -265,17 +247,10 @@ pub fn frame(ctx: &mut RuntimeCtx, t_sec: f64, fx: &[EffectCommand]) {
         .unwrap_or(560);
     match &spec {
         graph_ir::VisualSpec::Graph { .. } => {
-            let sig = format!(
-                "{}:{cw}:{}:{:?}",
-                ctx.state.repo.slug(),
-                ctx.is_light(),
-                spec
-            );
+            let sig = format!("{}:{cw}:{:?}", ctx.state.repo.slug(), spec);
             if ctx.last_moiric_sig != sig {
                 ctx.last_moiric_sig = sig;
-                if let Some((_layout, pkts)) =
-                    render_graph_svg(&ctx.doc, "mount-moiric", &spec, false, ctx.is_light())
-                {
+                if let Some((_layout, pkts)) = render_graph_svg(&ctx.doc, "mount-moiric", &spec) {
                     ctx.moiric_packets = pkts;
                 }
             }
@@ -306,13 +281,7 @@ fn prepend_ledger(ctx: &RuntimeCtx, e: &LedgerEntry) {
         return;
     };
     if let Ok(row) = ctx.doc.create_element("div") {
-        row.set_inner_html(&format!(
-            "<b>#{:04}</b> {}<s> &lt;-{}</s> {}",
-            e.seq,
-            &e.hash[..6.min(e.hash.len())],
-            &e.prev[..6.min(e.prev.len())],
-            esc(&e.message)
-        ));
+        row.set_text_content(Some(&e.message));
         let _ = led.prepend_with_node_1(&row);
         while led.child_element_count() > 24 {
             if let Some(last) = led.last_element_child() {

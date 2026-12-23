@@ -6,6 +6,7 @@ mod moiric_console;
 mod terminal;
 mod trace;
 
+use sim_kernel::rollout::RolloutMode;
 use sim_kernel::{CoreInput, EffectCommand, SimState, SiteView, step};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -14,6 +15,8 @@ use wasm_bindgen::prelude::*;
 use web_ports::TraceKind;
 use web_sys::{Document, Element, HtmlElement, Window};
 
+const THEME_KEY: &str = "theme";
+
 pub struct RuntimeCtx {
     pub win: Window,
     pub doc: Document,
@@ -21,14 +24,13 @@ pub struct RuntimeCtx {
     pub trace_id: String,
     pub reduced_motion: bool,
     pub last_ts_ms: f64,
-    pub ev_en: u32,
-    pub ev_lines: Vec<String>,
-    pub last_fleet_status: String,
-    pub last_topo_sig: String,
+    pub rollout_mode: RolloutMode,
+    pub rollout_start_ms: Option<f64>,
+    pub last_rollout_sig: String,
+    pub last_rollout_message: &'static str,
+    pub last_pipe_html: String,
     pub last_moiric_sig: String,
     pub moiric_packets: Vec<dom_render::PacketRef>,
-    pub topo_packets: Vec<dom_render::PacketRef>,
-    pub last_utc_sec: u64,
 }
 
 impl RuntimeCtx {
@@ -37,25 +39,43 @@ impl RuntimeCtx {
     }
 
     pub fn is_light(&self) -> bool {
-        self.doc
+        match self
+            .doc
             .get_element_by_id("shell")
             .and_then(|e| e.get_attribute("data-theme"))
-            .is_some_and(|t| t == "light")
+        {
+            Some(t) => t == "light",
+            None => !media_matches(&self.win, "(prefers-color-scheme: dark)"),
+        }
+    }
+
+    /// The button names the mode it switches to.
+    fn apply_theme(&self, theme: &str) {
+        if let Some(shell) = self.doc.get_element_by_id("shell") {
+            let _ = shell.set_attribute("data-theme", theme);
+        }
+        if let Ok(Some(meta)) = self.doc.query_selector("meta[name=\"color-scheme\"]") {
+            let _ = meta.set_attribute("content", theme);
+        }
+        self.label_theme_button();
+    }
+
+    fn label_theme_button(&self) {
+        if let Some(btn) = self.doc.get_element_by_id("btn-theme") {
+            btn.set_text_content(Some(if self.is_light() {
+                "Dark mode"
+            } else {
+                "Light mode"
+            }));
+        }
     }
 
     pub fn toggle_theme(&mut self) -> &'static str {
         let next = if self.is_light() { "dark" } else { "light" };
-        if let Some(shell) = self.doc.get_element_by_id("shell") {
-            let _ = shell.set_attribute("data-theme", next);
+        self.apply_theme(next);
+        if let Ok(Some(store)) = self.win.local_storage() {
+            let _ = store.set_item(THEME_KEY, next);
         }
-        if let Ok(Some(meta)) = self.doc.query_selector("meta[name=\"color-scheme\"]") {
-            let _ = meta.set_attribute("content", next);
-        }
-        if let Some(btn) = self.doc.get_element_by_id("btn-theme") {
-            btn.set_text_content(Some(if next == "dark" { "Dark" } else { "Light" }));
-        }
-        self.last_topo_sig.clear();
-        self.last_moiric_sig.clear();
         trace::emit(
             &self.win,
             &self.trace_id,
@@ -96,11 +116,7 @@ pub fn start() {
         })
         .unwrap_or(SiteView::Kennedy);
 
-    let reduced_motion = win
-        .match_media("(prefers-reduced-motion: reduce)")
-        .ok()
-        .flatten()
-        .is_some_and(|m| m.matches());
+    let reduced_motion = media_matches(&win, "(prefers-reduced-motion: reduce)");
 
     let state = SimState {
         site,
@@ -114,17 +130,19 @@ pub fn start() {
         trace_id: trace::new_trace_id(),
         reduced_motion,
         last_ts_ms: 0.0,
-        ev_en: 0,
-        ev_lines: Vec::new(),
-        last_fleet_status: String::new(),
-        last_topo_sig: String::new(),
+        rollout_mode: RolloutMode::Staged,
+        rollout_start_ms: None,
+        last_rollout_sig: String::new(),
+        last_rollout_message: "",
+        last_pipe_html: String::new(),
         last_moiric_sig: String::new(),
         moiric_packets: Vec::new(),
-        topo_packets: Vec::new(),
-        last_utc_sec: 0,
     }));
 
-    wire_theme_button(&ctx);
+    restore_theme(&ctx.borrow());
+    on_click(&ctx, "btn-theme", |c| {
+        c.toggle_theme();
+    });
     wire_nav_links(&ctx);
 
     {
@@ -148,24 +166,46 @@ pub fn start() {
         moiric_console::wire(&ctx);
     }
 
-    if let Some(hud) = el_by_id(&doc, "wasm-hud") {
-        hud.set_text_content(Some("online"));
+    if let Some(shell) = el_by_id(&doc, "shell") {
+        let _ = shell.class_list().add_1("js");
     }
 
     start_raf(ctx);
 }
 
-fn wire_theme_button(ctx: &Rc<RefCell<RuntimeCtx>>) {
-    let doc = ctx.borrow().doc.clone();
-    let Some(btn) = el_by_id(&doc, "btn-theme") else {
+/// Runs `action` with the runtime context whenever the element is clicked.
+pub fn on_click(
+    ctx: &Rc<RefCell<RuntimeCtx>>,
+    id: &str,
+    mut action: impl FnMut(&mut RuntimeCtx) + 'static,
+) {
+    let Some(el) = el_by_id(&ctx.borrow().doc, id) else {
         return;
     };
     let ctx_c = Rc::clone(ctx);
-    let cb = Closure::<dyn FnMut()>::new(move || {
-        ctx_c.borrow_mut().toggle_theme();
-    });
-    let _ = btn.add_event_listener_with_callback("click", cb.as_ref().unchecked_ref());
+    let cb = Closure::<dyn FnMut()>::new(move || action(&mut ctx_c.borrow_mut()));
+    let _ = el.add_event_listener_with_callback("click", cb.as_ref().unchecked_ref());
     cb.forget();
+}
+
+fn media_matches(win: &Window, query: &str) -> bool {
+    win.match_media(query)
+        .ok()
+        .flatten()
+        .is_some_and(|m| m.matches())
+}
+
+fn restore_theme(ctx: &RuntimeCtx) {
+    let saved = ctx
+        .win
+        .local_storage()
+        .ok()
+        .flatten()
+        .and_then(|s| s.get_item(THEME_KEY).ok().flatten());
+    match saved.as_deref() {
+        Some(theme @ ("light" | "dark")) => ctx.apply_theme(theme),
+        _ => ctx.label_theme_button(),
+    }
 }
 
 fn wire_nav_links(ctx: &Rc<RefCell<RuntimeCtx>>) {
@@ -208,22 +248,6 @@ fn wire_nav_links(ctx: &Rc<RefCell<RuntimeCtx>>) {
     }
 }
 
-fn update_utc_clock(ctx: &mut RuntimeCtx) {
-    let ms = js_sys::Date::now();
-    let sec = (ms / 1000.0) as u64;
-    if sec == ctx.last_utc_sec {
-        return;
-    }
-    ctx.last_utc_sec = sec;
-    if let Some(el) = el_by_id(&ctx.doc, "utc") {
-        let day_sec = sec % 86_400;
-        let h = day_sec / 3_600;
-        let m = (day_sec % 3_600) / 60;
-        let s = day_sec % 60;
-        el.set_text_content(Some(&format!("{h:02}:{m:02}:{s:02}")));
-    }
-}
-
 type RafSlot = Rc<RefCell<Option<Closure<dyn FnMut(f64)>>>>;
 
 fn start_raf(ctx: Rc<RefCell<RuntimeCtx>>) {
@@ -241,7 +265,9 @@ fn start_raf(ctx: Rc<RefCell<RuntimeCtx>>) {
             };
             c.last_ts_ms = ts_ms;
             let now_ms = ts_ms.max(0.0) as u64;
-            let eff_dt = if c.reduced_motion { 0 } else { dt_ms };
+            // The pipe demo only makes sense if it fills, so it always advances.
+            let hold = c.reduced_motion && c.state.site == SiteView::Moiric;
+            let eff_dt = if hold { 0 } else { dt_ms };
             let eff_t = if c.reduced_motion {
                 12.0
             } else {
@@ -252,11 +278,9 @@ fn start_raf(ctx: Rc<RefCell<RuntimeCtx>>) {
                 dt_ms: eff_dt,
                 now_ms,
             });
-            update_utc_clock(&mut c);
 
-            let eff_now_ms = if c.reduced_motion { 10_000 } else { now_ms };
             match c.state.site {
-                SiteView::Kennedy => kennedy_anim::frame(&mut c, eff_t, eff_now_ms),
+                SiteView::Kennedy => kennedy_anim::frame(&mut c, ts_ms),
                 SiteView::Moiric => moiric_console::frame(&mut c, eff_t, &fx),
             }
         }

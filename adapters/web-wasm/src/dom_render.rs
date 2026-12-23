@@ -11,55 +11,14 @@ pub struct PacketRef {
     pub active: bool,
     pub bidir: bool,
     pub idx: usize,
-    pub compact: bool,
 }
 
-pub struct Palette {
-    pub bg: &'static str,
-    pub panel: &'static str,
-    pub accent: &'static str,
-    pub studio: &'static str,
-    pub bad: &'static str,
-    pub text: &'static str,
-    pub mut_txt: &'static str,
-    pub faint: &'static str,
-    pub hair2: &'static str,
-}
-
-pub fn palette(light: bool) -> Palette {
-    if light {
-        Palette {
-            bg: "#f7f5f0",
-            panel: "#eeebe4",
-            accent: "#0f766e",
-            studio: "#b45309",
-            bad: "#dc2626",
-            text: "#141518",
-            mut_txt: "#4c505b",
-            faint: "#636875",
-            hair2: "rgba(17,19,24,0.22)",
-        }
-    } else {
-        Palette {
-            bg: "#07080a",
-            panel: "#0e1015",
-            accent: "#5eead4",
-            studio: "#fbbf24",
-            bad: "#f87171",
-            text: "#f3f2ee",
-            mut_txt: "#9b9ea6",
-            faint: "#7c8291",
-            hair2: "rgba(255,255,255,0.2)",
-        }
-    }
-}
-
-pub fn tone_hex(tone: Tone, pal: &Palette) -> &'static str {
+pub fn tone_var(tone: Tone) -> &'static str {
     match tone {
-        Tone::Accent => pal.accent,
-        Tone::Studio => pal.studio,
-        Tone::Bad => pal.bad,
-        Tone::Neutral => pal.faint,
+        Tone::Accent => "var(--accent)",
+        Tone::Studio => "var(--studio)",
+        Tone::Bad => "var(--bad)",
+        Tone::Neutral => "var(--mut)",
     }
 }
 
@@ -76,13 +35,10 @@ pub fn render_graph_svg(
     doc: &Document,
     mount_id: &str,
     spec: &graph_ir::VisualSpec,
-    compact: bool,
-    light: bool,
 ) -> Option<(GraphLayout, Vec<PacketRef>)> {
     let mount = el_by_id(doc, mount_id)?;
     let width = (mount.client_width() - 20).max(300) as f32;
     let layout = layout_graph(spec, width).ok()?;
-    let pal = palette(light);
 
     let ns = "http://www.w3.org/2000/svg";
     let svg = doc.create_element_ns(Some(ns), "svg").ok()?;
@@ -97,7 +53,7 @@ pub fn render_graph_svg(
 
     let mut packets = Vec::new();
     for (idx, e) in layout.edges.iter().enumerate() {
-        let col = tone_hex(e.tone, &pal);
+        let col = tone_var(e.tone);
         let d = match &e.path {
             EdgePath::Cubic { p0, c1, c2, p3 } => format!(
                 "M {} {} C {} {}, {} {}, {} {}",
@@ -120,8 +76,8 @@ pub fn render_graph_svg(
             let _ = path.set_attribute("d", &d);
             let _ = path.set_attribute("fill", "none");
             let _ = path.set_attribute("stroke", col);
-            let _ = path.set_attribute("stroke-width", if compact { "1" } else { "1.5" });
-            let _ = path.set_attribute("opacity", if compact { "0.35" } else { "0.78" });
+            let _ = path.set_attribute("stroke-width", "1.5");
+            let _ = path.set_attribute("opacity", "0.78");
             if e.dashed {
                 let _ = path.set_attribute("stroke-dasharray", "5 5");
             }
@@ -131,7 +87,7 @@ pub fn render_graph_svg(
             let p0 = sample_path(&e.path, 0.0);
             let _ = pkt.set_attribute("cx", &format!("{:.1}", p0.x));
             let _ = pkt.set_attribute("cy", &format!("{:.1}", p0.y));
-            let _ = pkt.set_attribute("r", if compact { "2.3" } else { "3.4" });
+            let _ = pkt.set_attribute("r", "3.4");
             let _ = pkt.set_attribute("fill", col);
             let _ = pkt.set_attribute("opacity", if e.active { "1" } else { "0" });
             let _ = svg.append_child(&pkt);
@@ -141,7 +97,7 @@ pub fn render_graph_svg(
                     let _ = a.set_attribute("cx", &format!("{:.1}", p1.x));
                     let _ = a.set_attribute("cy", &format!("{:.1}", p1.y));
                     let _ = a.set_attribute("r", "2.6");
-                    let _ = a.set_attribute("fill", pal.mut_txt);
+                    let _ = a.set_attribute("fill", "var(--mut)");
                     let _ = a.set_attribute("opacity", "0.7");
                     let _ = svg.append_child(a);
                 })
@@ -155,7 +111,6 @@ pub fn render_graph_svg(
                 active: e.active,
                 bidir: e.bidir,
                 idx,
-                compact,
             });
         }
         if let Some(lbl) = &e.label {
@@ -166,7 +121,7 @@ pub fn render_graph_svg(
                 let _ = bg.set_attribute("width", &format!("{tw}"));
                 let _ = bg.set_attribute("height", "18");
                 let _ = bg.set_attribute("rx", "9");
-                let _ = bg.set_attribute("fill", pal.bg);
+                let _ = bg.set_attribute("fill", "var(--panel)");
                 let _ = bg.set_attribute("stroke", col);
                 let _ = svg.append_child(&bg);
             }
@@ -175,10 +130,6 @@ pub fn render_graph_svg(
                 let _ = txt.set_attribute("y", &format!("{}", e.label_pos.y + 3.5));
                 let _ = txt.set_attribute("text-anchor", "middle");
                 let _ = txt.set_attribute("font-size", "12");
-                let _ = txt.set_attribute(
-                    "font-family",
-                    "Consolas, Inconsolata, ui-monospace, monospace",
-                );
                 let _ = txt.set_attribute("fill", col);
                 txt.set_text_content(Some(lbl));
                 let _ = svg.append_child(&txt);
@@ -190,7 +141,7 @@ pub fn render_graph_svg(
         if n.hidden {
             continue;
         }
-        let col = tone_hex(n.tone, &pal);
+        let col = tone_var(n.tone);
         match n.shape {
             graph_ir::NodeShape::Circle => {
                 if let Ok(c) = doc.create_element_ns(Some(ns), "circle") {
@@ -233,7 +184,7 @@ pub fn render_graph_svg(
                         let _ = r.set_attribute("width", &format!("{}", n.rect.w));
                         let _ = r.set_attribute("height", &format!("{}", n.rect.h));
                         let _ = r.set_attribute("rx", "3");
-                        let _ = r.set_attribute("fill", pal.panel);
+                        let _ = r.set_attribute("fill", "var(--bg)");
                         let _ = r.set_attribute("stroke", col);
                         let _ = r.set_attribute("stroke-width", "1.4");
                         let _ = g.append_child(&r);
@@ -249,7 +200,7 @@ pub fn render_graph_svg(
                         let _ =
                             mb.set_attribute("width", &format!("{}", (n.rect.w - 4.0).max(0.0)));
                         let _ = mb.set_attribute("height", &format!("{fh}"));
-                        let _ = mb.set_attribute("fill", pal.studio);
+                        let _ = mb.set_attribute("fill", "var(--studio)");
                         let _ = mb.set_attribute("opacity", "0.36");
                         let _ = g.append_child(&mb);
                     }
@@ -259,11 +210,7 @@ pub fn render_graph_svg(
                         let _ = t1.set_attribute("text-anchor", "middle");
                         let _ = t1.set_attribute("font-size", "12");
                         let _ = t1.set_attribute("font-weight", "600");
-                        let _ = t1.set_attribute(
-                            "font-family",
-                            "Consolas, Inconsolata, ui-monospace, monospace",
-                        );
-                        let _ = t1.set_attribute("fill", pal.text);
+                        let _ = t1.set_attribute("fill", "var(--text)");
                         t1.set_text_content(Some(&n.label));
                         let _ = g.append_child(&t1);
                     }
@@ -273,17 +220,13 @@ pub fn render_graph_svg(
                         let _ = t2.set_attribute("text-anchor", "middle");
                         let _ = t2.set_attribute("font-size", "12");
                         let _ = t2.set_attribute(
-                            "font-family",
-                            "Consolas, Inconsolata, ui-monospace, monospace",
-                        );
-                        let _ = t2.set_attribute(
                             "fill",
                             if n.tone == Tone::Bad {
-                                pal.bad
+                                "var(--bad)"
                             } else if n.tone == Tone::Studio {
-                                pal.studio
+                                "var(--text)"
                             } else {
-                                pal.mut_txt
+                                "var(--mut)"
                             },
                         );
                         t2.set_text_content(Some(&n.sub));
@@ -295,46 +238,6 @@ pub fn render_graph_svg(
         }
     }
 
-    if compact && layout.id == "splunk-topo" {
-        let l1_min_y = layout
-            .nodes
-            .iter()
-            .filter(|n| n.layer == 1)
-            .map(|n| n.rect.y)
-            .fold(f32::MAX, f32::min);
-        let l1_lbl_y = (l1_min_y - 10.0).max(20.0);
-        if let Ok(bg) = doc.create_element_ns(Some(ns), "rect") {
-            let _ = bg.set_attribute("x", "13");
-            let _ = bg.set_attribute("y", &format!("{:.1}", l1_lbl_y - 11.0));
-            let _ = bg.set_attribute("width", "174");
-            let _ = bg.set_attribute("height", "14");
-            let _ = bg.set_attribute("rx", "2");
-            let _ = bg.set_attribute("fill", pal.panel);
-            let _ = bg.set_attribute("fill-opacity", "0.92");
-            let _ = bg.set_attribute("data-tier-bg", "1");
-            let _ = svg.append_child(&bg);
-        }
-        for (y, label) in [
-            (14.0_f32, "SEARCH HEADS · QUERY TIER"),
-            (l1_lbl_y, "INDEXERS · STORAGE TIER"),
-        ] {
-            if let Ok(t) = doc.create_element_ns(Some(ns), "text") {
-                let _ = t.set_attribute("x", "16");
-                let _ = t.set_attribute("y", &format!("{y:.1}"));
-                let _ = t.set_attribute("font-size", "10");
-                let _ = t.set_attribute("fill", pal.faint);
-                let _ = t.set_attribute("letter-spacing", "0.06em");
-                let _ = t.set_attribute(
-                    "font-family",
-                    "Consolas, Inconsolata, ui-monospace, monospace",
-                );
-                t.set_text_content(Some(label));
-                let _ = svg.append_child(&t);
-            }
-        }
-    }
-
-    let _ = &svg;
     mount.set_inner_html("");
     if let Ok(wrap) = doc.create_element("div") {
         wrap.set_class_name("t2-wrap");
@@ -355,8 +258,7 @@ pub fn animate_packets(packets: &[PacketRef], t_sec: f64) {
         if !p.active {
             continue;
         }
-        let speed = if p.compact { 0.45 } else { 0.68 };
-        let f = ((t_sec * speed + p.idx as f64 * 0.23) % 1.0) as f32;
+        let f = ((t_sec * 0.68 + p.idx as f64 * 0.23) % 1.0) as f32;
         let pt = sample_path(&p.path, f);
         let _ = p.el.set_attribute("cx", &format!("{:.1}", pt.x));
         let _ = p.el.set_attribute("cy", &format!("{:.1}", pt.y));
@@ -479,9 +381,8 @@ pub fn render_tier1_html(spec: &graph_ir::VisualSpec) -> String {
                 .enumerate()
                 .map(|(i, p)| {
                     format!(
-                        "<span class=\"t1-phase\" data-active=\"{}\">{}{}</span>",
+                        "<span class=\"t1-phase\" data-active=\"{}\">{}</span>",
                         *active_phase == Some(i),
-                        if i > 0 { "-> " } else { "" },
                         esc(p)
                     )
                 })

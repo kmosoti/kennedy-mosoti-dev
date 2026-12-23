@@ -16,7 +16,7 @@ fn tone_hex(t: Tone) -> &'static str {
         Tone::Accent => "var(--accent)",
         Tone::Studio => "var(--studio)",
         Tone::Bad => "var(--bad)",
-        Tone::Neutral => "var(--faint)",
+        Tone::Neutral => "var(--mut)",
     }
 }
 
@@ -24,7 +24,7 @@ fn tone_hex(t: Tone) -> &'static str {
 pub fn RenderSpec(spec: VisualSpec, #[prop(default = 640.0)] width: f32) -> impl IntoView {
     match spec {
         VisualSpec::Composite { items, .. } => view! {
-            <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+            <div style="display:grid;gap:12px;min-width:0">
                 {items.into_iter().map(|it| view! { <RenderSpec spec=it width=width /> }).collect_view()}
             </div>
         }
@@ -36,7 +36,7 @@ pub fn RenderSpec(spec: VisualSpec, #[prop(default = 640.0)] width: f32) -> impl
                     {bands.into_iter().map(|b| view! {
                         <div class="t1-band" data-tone=tone_attr(b.tone)>
                             <strong>{b.label}</strong>
-                            <div style="color:var(--mut)">{b.sub}</div>
+                            <span>{b.sub}</span>
                         </div>
                     }).collect_view()}
                 </div>
@@ -83,8 +83,7 @@ pub fn RenderSpec(spec: VisualSpec, #[prop(default = 640.0)] width: f32) -> impl
                 <div class="t1-phases">
                     {phases.into_iter().enumerate().map(|(i, p)| {
                         let active = if active_phase == Some(i) { "true" } else { "false" };
-                        let label = if i > 0 { format!("-> {p}") } else { p };
-                        view! { <span class="t1-phase" data-active=active>{label}</span> }
+                        view! { <span class="t1-phase" data-active=active>{p}</span> }
                     }).collect_view()}
                 </div>
                 <div class="t1-matrix">
@@ -99,13 +98,6 @@ pub fn RenderSpec(spec: VisualSpec, #[prop(default = 640.0)] width: f32) -> impl
         g @ VisualSpec::Graph { .. } => match layout_graph(&g, width) {
             Ok(layout) => {
                 let vb = format!("0 0 {} {}", layout.width, layout.height);
-                let is_splunk_topo = layout.id == "splunk-topo";
-                let l1_min_y = layout
-                    .nodes
-                    .iter()
-                    .filter(|n| n.layer == 1)
-                    .map(|n| n.rect.y)
-                    .fold(f32::MAX, f32::min);
                 view! {
                     <div class="t2-wrap">
                         <svg viewBox=vb width=layout.width.to_string() height=layout.height.to_string() role="img" aria-label=layout.footer.clone()>
@@ -129,18 +121,13 @@ pub fn RenderSpec(spec: VisualSpec, #[prop(default = 640.0)] width: f32) -> impl
                                     }.into_any(),
                                     NodeShape::Box => view! {
                                         <g>
-                                            <rect x=n.rect.x.to_string() y=n.rect.y.to_string() width=n.rect.w.to_string() height=n.rect.h.to_string() rx="3" fill="var(--panel)" stroke=col stroke-width="1.4" />
-                                            <text x=n.rect.cx().to_string() y=(n.rect.y + 21.0).to_string() text-anchor="middle" font-size="12" font-weight="600" fill="var(--text)" font-family="Consolas, Inconsolata, ui-monospace, monospace">{n.label}</text>
-                                            <text x=n.rect.cx().to_string() y=(n.rect.y + 39.0).to_string() text-anchor="middle" font-size="12" fill="var(--mut)" font-family="Consolas, Inconsolata, ui-monospace, monospace">{n.sub}</text>
+                                            <rect x=n.rect.x.to_string() y=n.rect.y.to_string() width=n.rect.w.to_string() height=n.rect.h.to_string() rx="3" fill="var(--bg)" stroke=col stroke-width="1.4" />
+                                            <text x=n.rect.cx().to_string() y=(n.rect.y + 21.0).to_string() text-anchor="middle" font-size="12" font-weight="600" fill="var(--text)">{n.label}</text>
+                                            <text x=n.rect.cx().to_string() y=(n.rect.y + 39.0).to_string() text-anchor="middle" font-size="12" fill="var(--mut)">{n.sub}</text>
                                         </g>
                                     }.into_any(),
                                 }
                             }).collect_view()}
-                            {is_splunk_topo.then(|| view! {
-                                <text x="16" y="14" font-size="10" fill="var(--faint)" font-family="Consolas, Inconsolata, ui-monospace, monospace" letter-spacing="0.06em">"SEARCH HEADS · QUERY TIER"</text>
-                                <rect x="13" y=(l1_min_y - 21.0).to_string() width="174" height="14" rx="2" fill="var(--panel)" fill-opacity="0.92" />
-                                <text x="16" y=(l1_min_y - 10.0).to_string() font-size="10" fill="var(--faint)" font-family="Consolas, Inconsolata, ui-monospace, monospace" letter-spacing="0.06em">"INDEXERS · STORAGE TIER"</text>
-                            })}
                         </svg>
                         <div class="t2-foot">{layout.footer}</div>
                     </div>
