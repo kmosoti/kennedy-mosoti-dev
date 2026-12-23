@@ -273,6 +273,51 @@ const TOPICS: &[Topic] = &[
     ),
 ];
 
+/// Small talk. Only consulted when no real topic matches, so a joke can never
+/// replace a fact.
+const ASIDES: &[(&[&str], &str)] = &[
+    (
+        &["duck", "ducks", "quack"],
+        "The duck is our most senior engineer. You explain the problem out loud, it says nothing, and halfway through you realise what you did wrong. Flawless record.",
+    ),
+    (
+        &["joke", "jokes", "funny"],
+        "A server walks into a bar. The other 2,999 wait outside to see how it goes.",
+    ),
+    (
+        &["tea", "teapot", "teapots", "coffee"],
+        "Please don't say that word near the servers. Thirty of them are only just over it.",
+    ),
+    (
+        &["42", "meaning of life"],
+        "I've checked thousands of servers for the meaning of life. So far it's mostly expired certificates, but morale is high.",
+    ),
+    (
+        &["sudo", "root"],
+        "You already have full permission to have a nice day.",
+    ),
+    (
+        &["alien", "aliens", "ufo"],
+        "If they're out there, their servers need updating too. I look forward to working with them.",
+    ),
+    (
+        &["ai", "robot", "chatbot", "human"],
+        "No AI in here. Just prewritten answers and a duck.",
+    ),
+    (
+        &["hello", "hi", "hey", "howdy"],
+        "Hello, and welcome aboard. Ask me about my work, or say hi to the duck.",
+    ),
+    (
+        &["thanks", "thank you", "cheers"],
+        "Any time. The duck says you're welcome.",
+    ),
+    (
+        &["bye", "goodbye", "exit", "quit"],
+        "Safe travels. The airlock is the little cross at the top of the tab.",
+    ),
+];
+
 const fn topic(
     evidence: EvidenceClass,
     id: &'static str,
@@ -361,7 +406,10 @@ impl CharacterBrain for FakeBrain {
             }
         }
         let Some((topic, _)) = best else {
-            return uncited(NO_MATCH);
+            let aside = ASIDES
+                .iter()
+                .find(|(cues, _)| cues.iter().any(|c| text.contains(&format!(" {c} "))));
+            return uncited(aside.map_or(NO_MATCH, |(_, answer)| answer));
         };
         BrainReply {
             answer: String::from(topic.answer),
@@ -443,6 +491,14 @@ mod tests {
         ] {
             assert_eq!(topic_for(question), id, "{question}");
         }
+    }
+
+    #[test]
+    fn small_talk_never_displaces_a_fact() {
+        assert!(ask("Who is the duck?").answer.contains("senior engineer"));
+        assert!(ask("Tell me a joke").answer.contains("2,999"));
+        assert_eq!(topic_for("hi, where have you worked?"), "rec:career");
+        assert_eq!(topic_for("hey, do you build AI projects?"), "rec:projects");
     }
 
     #[test]

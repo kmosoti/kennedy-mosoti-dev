@@ -50,7 +50,11 @@ async fn serves_ssr_pages_with_zstd_and_no_brotli() {
 
     assert!(html.contains("property=\"og:title\""));
 
-    for path in ["/fonts/inconsolata.woff2", "/fonts/schibsted-grotesk.woff2"] {
+    for path in [
+        "/fonts/inconsolata.woff2",
+        "/fonts/schibsted-grotesk.woff2",
+        "/fonts/unbounded.woff2",
+    ] {
         assert!(html.contains(path));
         let font_res = app
             .clone()
@@ -66,6 +70,17 @@ async fn serves_ssr_pages_with_zstd_and_no_brotli() {
             Some("font/woff2")
         );
     }
+}
+
+#[tokio::test]
+async fn unknown_pages_get_a_friendly_404() {
+    let res = build_router(AppState::default())
+        .oneshot(Request::get("/no-such-page").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    let body = to_bytes(res.into_body(), 1024 * 1024).await.unwrap();
+    assert!(String::from_utf8_lossy(&body).contains("drifted off"));
 }
 
 #[tokio::test]

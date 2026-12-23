@@ -19,7 +19,7 @@ pub fn pipe_spec(st: &SimState) -> VisualSpec {
     let title = if st.drain {
         String::from("Messages are being read, so the job can finish.")
     } else if blocked {
-        String::from("Full. Each program is now waiting for the other, forever.")
+        String::from("Full. Both programs are now waiting for each other, very politely, forever.")
     } else {
         String::from("The job is running, but nobody is reading its messages.")
     };

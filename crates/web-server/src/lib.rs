@@ -33,6 +33,7 @@ type PkgAssetMap = BTreeMap<String, (&'static str, Arc<[u8]>)>;
 
 const INCONSOLATA_WOFF2: &[u8] = include_bytes!("../assets/inconsolata.woff2");
 const SCHIBSTED_GROTESK_WOFF2: &[u8] = include_bytes!("../assets/schibsted-grotesk.woff2");
+const UNBOUNDED_WOFF2: &[u8] = include_bytes!("../assets/unbounded.woff2");
 const MAX_ASK_BODY_BYTES: usize = 4 * 1024;
 const MAX_TRACE_BODY_BYTES: usize = 2 * 1024;
 const MAX_QUESTION_BYTES: usize = 512;
@@ -153,10 +154,12 @@ fn load_static_manifest(path: &FsPath) -> Option<StaticPaths> {
     let init_js = val.get("init_js")?.as_str()?.to_owned();
     let font_woff2 = val.get("font_woff2")?.as_str()?.to_owned();
     let font_sans_woff2 = val.get("font_sans_woff2")?.as_str()?.to_owned();
+    let font_display_woff2 = val.get("font_display_woff2")?.as_str()?.to_owned();
     Some(StaticPaths {
         init_js,
         font_woff2,
         font_sans_woff2,
+        font_display_woff2,
     })
 }
 
@@ -165,6 +168,7 @@ pub struct AppState {
     brain: Arc<dyn CharacterBrain>,
     kennedy_html: Arc<str>,
     moiric_html: Arc<str>,
+    not_found_html: Arc<str>,
     pkg_assets: Arc<PkgAssetMap>,
     behind_proxy: bool,
     resume_key: Option<Arc<[u8]>>,
@@ -213,6 +217,7 @@ impl AppState {
             brain: Arc::new(FakeBrain),
             kennedy_html,
             moiric_html,
+            not_found_html: Arc::from(web_ui::render_not_found(&cfg.static_paths)),
             pkg_assets: Arc::new(pkg_assets),
             behind_proxy: cfg.behind_proxy,
             resume_key: cfg.resume_key.map(Arc::from),
@@ -238,6 +243,11 @@ pub fn build_router(state: AppState) -> Router {
             "/fonts/schibsted-grotesk.woff2",
             get(|| async { font(SCHIBSTED_GROTESK_WOFF2) }),
         )
+        .route(
+            "/fonts/unbounded.woff2",
+            get(|| async { font(UNBOUNDED_WOFF2) }),
+        )
+        .fallback(not_found)
         .route("/pkg/{file}", get(pkg_asset))
         .route("/api/spec/{repo}", get(repo_spec_json))
         .route("/api/ask", ask_route)
@@ -282,6 +292,13 @@ async fn kennedy_page(State(state): State<AppState>) -> Html<String> {
 
 async fn moiric_page(State(state): State<AppState>) -> Html<String> {
     Html(state.moiric_html.to_string())
+}
+
+async fn not_found(State(state): State<AppState>) -> (StatusCode, Html<String>) {
+    (
+        StatusCode::NOT_FOUND,
+        Html(state.not_found_html.to_string()),
+    )
 }
 
 async fn healthz() -> StatusCode {
