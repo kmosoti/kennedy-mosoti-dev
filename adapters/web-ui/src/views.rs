@@ -80,7 +80,7 @@ fn KennedyView(st: SimState) -> impl IntoView {
                         <h1>"Kennedy Mosoti"</h1>
                         <p class="role">"Platform & Observability Systems Engineer"</p>
                         <p class="lead">
-                            "I look after thousands of Linux servers: updating them safely, keeping watch on them, and finding out what went wrong when something breaks. I work at NETbuilder in Plano, Texas."
+                            "I'm a platform and observability engineer at NETbuilder in Plano, Texas. I build automation and monitoring software for large Linux environments: safe rollouts, log pipelines, and tracking down failures across systems. Outside work, I build open-source systems tools in Rust."
                         </p>
                         <ul class="links">
                             <li><a href="#contact">"Get in touch"</a></li>
@@ -119,7 +119,7 @@ fn Terminal() -> impl IntoView {
             <div class="term-top"><span>"kennedy@mosoti.dev:~"</span><span>"mood: optimistic"</span></div>
             <div class="term-log" id="term-log" role="log" tabindex="0" aria-label="Answers">
                 <div class="tline cmd">"$ whoami"</div>
-                <div class="tline">"Kennedy Mosoti. I keep servers running."</div>
+                <div class="tline">"Kennedy Mosoti. Platform and observability engineer. I build automation and monitoring software for Linux systems, and Rust tools on the side."</div>
                 <div class="tline needs-js">"Welcome aboard. Pick a question or type your own. The answers are prewritten, so if one is missing, email me."</div>
             </div>
             <div class="term-chips needs-js">
@@ -150,7 +150,7 @@ fn SafeUpdates() -> impl IntoView {
                         <div style="display:contents" inner_html=art::teapot()></div>
                         <p class="demo-status" id="fstat" role="status">"3,000 servers are waiting for an update."</p>
                     </div>
-                    <canvas id="fleet" role="img" aria-label="A grid of 3,000 squares, one for each server, coloured by its state"></canvas>
+                    <canvas id="fleet" role="img" aria-label="A grid of 3,000 squares, one for each server, colored by its state"></canvas>
                     <div class="btns">
                         <button type="button" class="btn" id="btn-staged">"Update in stages"</button>
                         <button type="button" class="btn alt" id="btn-at-once">"Update all at once"</button>
@@ -166,7 +166,7 @@ fn SafeUpdates() -> impl IntoView {
                 <details>
                     <summary>"The technical version"</summary>
                     <p>
-                        "I split a monolithic SaltStack forwarder configuration into composable pieces and rolled it out across 3,000+ RHEL hosts, canary group first. The work included least-privilege systemd units, SELinux file labelling with fcontext and restorecon, and DNF patch checks on the canaries."
+                        "I split a monolithic SaltStack forwarder configuration into composable pieces and rolled it out across 3,000+ RHEL hosts, canary group first. The work included least-privilege systemd units, SELinux file labeling with fcontext and restorecon, and DNF patch checks on the canaries."
                     </p>
                 </details>
             </div>
@@ -304,7 +304,7 @@ fn Experience() -> impl IntoView {
                 <Job when="Jan to Nov 2023" title="Associate Solutions Architect, Amazon Web Services" body="Supported architecture reviews covering availability, security, scale and performance, and built cost tools for companies moving to the cloud. Based in Austin." />
                 <Job when="Dec 2022" title="B.S. in Software Engineering, University of Texas at Arlington" />
                 <Job when="May to Aug 2022" title="Software Engineering Intern, NCR Voyix" body="Built Python automation for testing mobile apps and checking releases." />
-                <Job when="Jul 2019 to May 2022" title="IT Help Desk Support, ServiceLink" body="Fixed application and account problems, using SQL queries and reports to track them down." />
+                <Job when="Jul 2019 to May 2022" title="IT Help Desk Support, ServiceLink" body="Troubleshot enterprise application and account problems, using SQL queries and reports to track them down." />
             </div>
         </section>
         <section class="section wrap" id="skills">
