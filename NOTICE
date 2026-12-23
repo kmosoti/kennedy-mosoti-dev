@@ -7,3 +7,7 @@ Licensed under the Apache License, Version 2.0.
 This product bundles the Schibsted Grotesk typeface, Copyright 2023 The
 Schibsted-Grotesk Project Authors, under the SIL Open Font License 1.1.
 See crates/web-server/assets/schibsted-grotesk.OFL.txt.
+
+This product bundles the Unbounded typeface, Copyright 2022 The Unbounded
+Project Authors, under the SIL Open Font License 1.1.
+See crates/web-server/assets/unbounded.OFL.txt.

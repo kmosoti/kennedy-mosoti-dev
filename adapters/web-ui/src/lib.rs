@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+pub mod art;
 pub mod css;
 pub mod render_ir;
 pub mod views;
@@ -12,6 +13,7 @@ pub struct StaticPaths {
     pub init_js: String,
     pub font_woff2: String,
     pub font_sans_woff2: String,
+    pub font_display_woff2: String,
 }
 
 impl Default for StaticPaths {
@@ -20,6 +22,7 @@ impl Default for StaticPaths {
             init_js: String::from("/pkg/init.js"),
             font_woff2: String::from("/fonts/inconsolata.woff2"),
             font_sans_woff2: String::from("/fonts/schibsted-grotesk.woff2"),
+            font_display_woff2: String::from("/fonts/unbounded.woff2"),
         }
     }
 }
@@ -50,9 +53,34 @@ pub fn render_page_with_paths(site: SiteView, paths: &StaticPaths) -> String {
         SiteView::Moiric => "moiric",
     };
     let body_html = view! { <views::SiteApp site=site /> }.to_html();
+    document(title, description, url, site_attr, &body_html, paths)
+}
+
+pub fn render_not_found(paths: &StaticPaths) -> String {
+    let body_html = view! { <views::NotFound /> }.to_html();
+    document(
+        "Lost in space",
+        "This page has drifted off.",
+        "https://kennedy.mosoti.dev/",
+        "kennedy",
+        &body_html,
+        paths,
+    )
+}
+
+fn document(
+    title: &str,
+    description: &str,
+    url: &str,
+    site_attr: &str,
+    body_html: &str,
+    paths: &StaticPaths,
+) -> String {
     let style = css::SITE_CSS
         .replace("/fonts/inconsolata.woff2", &paths.font_woff2)
         .replace("/fonts/schibsted-grotesk.woff2", &paths.font_sans_woff2);
+    let style = style.replace("/fonts/unbounded.woff2", &paths.font_display_woff2);
+    let font_display = &paths.font_display_woff2;
     let font_sans = &paths.font_sans_woff2;
     let init_js = &paths.init_js;
     format!(
@@ -72,6 +100,7 @@ pub fn render_page_with_paths(site: SiteView, paths: &StaticPaths) -> String {
 <meta property="og:url" content="{url}">
 <meta name="twitter:card" content="summary">
 <link rel="preload" href="{font_sans}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{font_display}" as="font" type="font/woff2" crossorigin>
 <style>{style}</style>
 <noscript><style>.needs-js {{ display: none !important; }}</style></noscript>
 <script type="module" src="{init_js}"></script>

@@ -56,7 +56,7 @@ pub fn rollout_frame(mode: RolloutMode, t: u64) -> RolloutFrame {
                 ..frame(
                     Broken,
                     FLEET,
-                    "The update had a mistake in it. All 3,000 servers are broken.",
+                    "The update had a mistake in it. All 3,000 servers now think they are teapots.",
                 )
             },
         },
@@ -66,17 +66,17 @@ pub fn rollout_frame(mode: RolloutMode, t: u64) -> RolloutFrame {
             2_700..5_700 => frame(
                 Broken,
                 TEST_GROUP,
-                "The update had a mistake in it. Only 30 servers are affected, so we stop here.",
+                "The update had a mistake in it. 30 servers think they are teapots, so we stop here.",
             ),
             5_700..7_700 => frame(
                 Updating,
                 TEST_GROUP,
-                "Mistake fixed. Trying the same 30 again.",
+                "Mistake fixed. Gently trying the same 30 again.",
             ),
             7_700..9_700 => frame(
                 Healthy,
                 TEST_GROUP,
-                "The 30 are healthy, so it is safe to carry on.",
+                "The 30 are servers again, so it is safe to carry on.",
             ),
             9_700..14_000 => frame(
                 Healthy,
@@ -88,7 +88,7 @@ pub fn rollout_frame(mode: RolloutMode, t: u64) -> RolloutFrame {
                 ..frame(
                     Healthy,
                     FLEET,
-                    "All 3,000 servers are updated. The mistake only ever reached 30.",
+                    "All 3,000 servers are updated. Only 30 were ever teapots, and they have quite the story.",
                 )
             },
         },

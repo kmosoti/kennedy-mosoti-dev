@@ -76,6 +76,14 @@ fn draw_rollout(ctx: &mut RuntimeCtx, ts_ms: f64) {
         if let Some(el) = el_by_id(&ctx.doc, "fstat") {
             el.set_text_content(Some(f.message));
         }
+        if let Some(demo) = el_by_id(&ctx.doc, "rollout") {
+            let state = if f.state == ServerState::Broken {
+                "broken"
+            } else {
+                "ok"
+            };
+            let _ = demo.set_attribute("data-state", state);
+        }
         ctx.last_rollout_message = f.message;
     }
 }

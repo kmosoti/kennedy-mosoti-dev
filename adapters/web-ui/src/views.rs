@@ -1,3 +1,4 @@
+use crate::art;
 use crate::render_ir::RenderSpec;
 use leptos::prelude::*;
 use sim_kernel::{MoiricRepo, SimState, SiteView, specs};
@@ -7,29 +8,63 @@ pub fn SiteApp(site: SiteView) -> impl IntoView {
     let st = SimState::default();
     let is_k = site == SiteView::Kennedy;
     view! {
-        <header class="top">
-            <nav class="nav wrap" aria-label="Main">
-                <a class="home" href="/">"Kennedy Mosoti"</a>
-                <a href="/#work">"Work"</a>
-                <a href="/#experience">"Experience"</a>
-                <a href="/moiric" aria-current=(!is_k).then_some("page")>"Side projects"</a>
-                <a href="#contact">"Contact"</a>
-                <button type="button" class="needs-js" id="btn-theme">"Dark mode"</button>
-            </nav>
-        </header>
+        <SiteNav on_projects=!is_k />
         {if is_k {
             view! { <KennedyView st=st /> }.into_any()
         } else {
             view! { <MoiricView st=st /> }.into_any()
         }}
+        <SiteFooter />
+    }
+}
+
+#[component]
+pub fn NotFound() -> impl IntoView {
+    view! {
+        <SiteNav on_projects=false />
+        <main>
+            <header class="mhead lost">
+                <div class="wrap">
+                    <h1>"This page has drifted off"</h1>
+                    <p class="lead">"It says it's fine. It may even be having a lovely time. Either way, it isn't here. "<a href="/">"Back to the planet"</a></p>
+                    <div inner_html=art::drifting_server()></div>
+                </div>
+            </header>
+        </main>
+    }
+}
+
+#[component]
+fn SiteNav(on_projects: bool) -> impl IntoView {
+    view! {
+        <header class="top">
+            <nav class="nav wrap" aria-label="Main">
+                <a class="home" href="/">"Kennedy Mosoti"</a>
+                <a href="/#work">"Work"</a>
+                <a href="/#experience">"Experience"</a>
+                <a href="/moiric" aria-current=on_projects.then_some("page")>"Side projects"</a>
+                <a href="mailto:kennedy.rmosoti@gmail.com">"Contact"</a>
+                <button type="button" class="needs-js" id="btn-theme">"Dark mode"</button>
+            </nav>
+        </header>
+    }
+}
+
+#[component]
+fn SiteFooter() -> impl IntoView {
+    view! {
         <footer class="foot" id="contact">
             <div class="wrap">
+                <div>
+                <h2>"You have reached the edge of the site. Everything is fine."</h2>
                 <a class="mail" href="mailto:kennedy.rmosoti@gmail.com">"kennedy.rmosoti@gmail.com"</a>
                 <ul class="links">
                     <li><a href="mailto:kennedy.rmosoti@gmail.com?subject=Resume%20request">"Ask for my résumé"</a></li>
                     <li><a href="https://www.linkedin.com/in/kennedymosoti">"LinkedIn"</a></li>
                     <li><a href="https://github.com/kmosoti">"GitHub"</a></li>
                 </ul>
+                </div>
+                <div inner_html=art::duck()></div>
             </div>
         </footer>
     }
@@ -55,6 +90,7 @@ fn KennedyView(st: SimState) -> impl IntoView {
                     </div>
                     {view! { <Terminal /> }.into_any()}
                 </div>
+                <div class="scene" inner_html=art::planet_scene()></div>
             </section>
             <div id="work">
                 {view! { <SafeUpdates /> }.into_any()}
@@ -75,14 +111,16 @@ fn Terminal() -> impl IntoView {
         "Where have you worked?",
         "What are you good at?",
         "Can I see your résumé?",
+        "Who is the duck?",
+        "Tell me a joke",
     ];
     view! {
         <div class="term" role="region" aria-label="Ask about my work">
-            <div class="term-top">"kennedy@mosoti.dev:~"</div>
+            <div class="term-top"><span>"kennedy@mosoti.dev:~"</span><span>"mood: optimistic"</span></div>
             <div class="term-log" id="term-log" role="log" tabindex="0" aria-label="Answers">
                 <div class="tline cmd">"$ whoami"</div>
                 <div class="tline">"Kennedy Mosoti. I keep servers running."</div>
-                <div class="tline needs-js">"Pick a question or type your own. I wrote the answers in advance, so if I haven't covered something, email me."</div>
+                <div class="tline needs-js">"Welcome aboard. Pick a question or type your own. The answers are prewritten, so if one is missing, email me."</div>
             </div>
             <div class="term-chips needs-js">
                 {questions.into_iter().map(|q| view! {
@@ -107,8 +145,11 @@ fn SafeUpdates() -> impl IntoView {
                 <p>
                     "Every update carries a risk that it has a mistake in it. Send it to every server at once and that mistake lands everywhere. So I try it on a small group, check that they are healthy, and only then update the rest in waves."
                 </p>
-                <div class="demo needs-js">
-                    <p class="demo-status" id="fstat" role="status">"3,000 servers are waiting for an update."</p>
+                <div class="demo needs-js" id="rollout">
+                    <div class="status-row">
+                        <div style="display:contents" inner_html=art::teapot()></div>
+                        <p class="demo-status" id="fstat" role="status">"3,000 servers are waiting for an update."</p>
+                    </div>
                     <canvas id="fleet" role="img" aria-label="A grid of 3,000 squares, one for each server, coloured by its state"></canvas>
                     <div class="btns">
                         <button type="button" class="btn" id="btn-staged">"Update in stages"</button>
@@ -118,8 +159,8 @@ fn SafeUpdates() -> impl IntoView {
                         <li><i></i>"waiting"</li>
                         <li><i class="mid"></i>"updating"</li>
                         <li><i class="ok"></i>"healthy"</li>
-                        <li><i class="no"></i>"broken"</li>
-                        <li>"One square is one server. This is an illustration, not a real outage."</li>
+                        <li><i class="no"></i>"thinks it is a teapot"</li>
+                        <li>"One square is one server. This is an illustration. No real servers became teapots."</li>
                     </ul>
                 </div>
                 <details>
@@ -183,15 +224,6 @@ fn Tally(label: &'static str, failed: usize, total: usize) -> impl IntoView {
 }
 
 #[component]
-fn Units(count: usize, #[prop(optional)] small: bool) -> impl IntoView {
-    view! {
-        <div class=if small { "units small" } else { "units" } aria-hidden="true">
-            {(0..count).map(|_| view! { <i></i> }).collect_view()}
-        </div>
-    }
-}
-
-#[component]
 fn MoreLogs() -> impl IntoView {
     view! {
         <section class="story" id="more-logs">
@@ -212,9 +244,9 @@ fn MoreLogs() -> impl IntoView {
                     </details>
                 </div>
                 <dl class="facts">
-                    <div><dt>"14 machines added for storing records"</dt><dd><Units count=14 /></dd></div>
-                    <div><dt>"2 machines added for searching them"</dt><dd><Units count=2 /></dd></div>
-                    <div><dt>"23 checks before a dashboard goes live"</dt><dd><Units count=23 small=true /></dd></div>
+                    <div><dt>"14 machines added for storing records"</dt><dd><div class="units" aria-hidden="true" inner_html=art::server_row(14)></div></dd></div>
+                    <div><dt>"2 machines added for searching them"</dt><dd><div class="units" aria-hidden="true" inner_html=art::server_row(2)></div></dd></div>
+                    <div><dt>"23 checks before a dashboard goes live"</dt><dd><div class="units" aria-hidden="true">{(0..23).map(|_| view! { <i></i> }).collect_view()}</div></dd></div>
                 </dl>
             </div>
         </section>
@@ -225,7 +257,8 @@ fn MoreLogs() -> impl IntoView {
 fn SilentFailures() -> impl IntoView {
     view! {
         <section class="story" id="silent-failures">
-            <div class="wrap">
+            <div class="wrap split">
+                <div>
                 <h2>"Catching the failures nobody notices"</h2>
                 <p>
                     "Some problems make no noise. A setting changes, a server quietly drops out of monitoring, a security certificate runs out, and nobody knows until it matters. I went through 25,234 automation events to find where things no longer matched what they should be, then set up regular checks that look for it."
@@ -236,6 +269,8 @@ fn SilentFailures() -> impl IntoView {
                         "I reconciled Logstash configurations against source truth using 25,234 Logstash and Kafka automation telemetry events, then scheduled recurring reports on host inventory, watcher state and certificate expiry."
                     </p>
                 </details>
+                </div>
+                <div inner_html=art::drifting_server()></div>
             </div>
         </section>
     }
@@ -319,14 +354,15 @@ fn MoiricView(st: SimState) -> impl IntoView {
             <header class="mhead">
                 <div class="wrap">
                     <h1>"Side projects"</h1>
-                    <p class="lead">"Six open-source tools I build in Rust under the name MoiricDev. Pick one to see what it does, then press the buttons to try the idea."</p>
+                    <p class="lead">"Six open-source tools I build in Rust under the name MoiricDev, in a stable orbit around my day job. Pick one to see what it does, then press the buttons to try the idea."</p>
                 </div>
             </header>
             <div class="mgrid wrap">
                 <div class="rail" role="group" aria-label="Projects" id="mrail">
-                    {MoiricRepo::ALL.into_iter().map(|repo| view! {
+                    {MoiricRepo::ALL.into_iter().enumerate().map(|(i, repo)| view! {
                         <button type="button" class="rb" data-m=repo.slug() aria-pressed=if repo == first { "true" } else { "false" }>
-                            {repo.name()}
+                            <span style="display:contents" inner_html=art::planet(i)></span>
+                            <span>{repo.name()}</span>
                             <small>{repo.layer_label()}</small>
                         </button>
                     }).collect_view()}
