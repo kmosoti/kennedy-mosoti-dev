@@ -1,0 +1,11 @@
+[advisories]
+version = 2
+unmaintained = "workspace"
+yanked = "warn"
+
+[bans]
+multiple-versions = "allow"
+deny = [
+    { name = "brotli" },
+    { name = "brotli-decompressor" },
+]

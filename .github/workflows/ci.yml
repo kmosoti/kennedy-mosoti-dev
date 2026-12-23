@@ -26,12 +26,11 @@ jobs:
       - name: Clippy lint gate
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
-      - name: Test suite (content, WCAG, HTTP, budgets, privacy, SHA pins)
+      - name: Test suite
         run: cargo test --workspace --locked
 
-      - name: WASM CSR, Hydrate & Release Budget checks
-        run: |
-          cargo check -p site-app --no-default-features --features csr --target wasm32-unknown-unknown --locked
-          cargo check -p site-app --no-default-features --features hydrate --target wasm32-unknown-unknown --locked
-          cargo build --profile wasm-release --locked -p site-app --no-default-features --features hydrate --target wasm32-unknown-unknown
-          cargo test --workspace --locked --test release_and_privacy_gates
+      - name: WASM target check
+        run: cargo check -p web-wasm --target wasm32-unknown-unknown --locked
+
+      - name: Architecture, privacy, Caddy & zero-Brotli verification
+        run: cargo run --locked -p xtask -- verify

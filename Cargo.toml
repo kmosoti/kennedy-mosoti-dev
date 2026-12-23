@@ -1,34 +1,44 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/site-content",
-    "crates/site-app",
-    "crates/site-server",
+    "crates/graph-ir",
+    "crates/layout-core",
+    "crates/sim-kernel",
+    "crates/web-ports",
+    "adapters/brain-fake",
+    "adapters/web-ui",
+    "adapters/web-wasm",
+    "crates/web-server",
+    "xtask",
 ]
 
 [workspace.package]
-version = "0.1.1-alpha.1"
+version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 license = "Apache-2.0"
 publish = false
 
 [workspace.dependencies]
-site-content = { path = "crates/site-content" }
-iso-diagram = { git = "https://github.com/kmosoti/Jacquard.git", rev = "feb7dc228a0d761129e969abd2aa02dfb3611994", features = ["serde"] }
-cockpit-wiki = { git = "https://github.com/kmosoti/Jacquard.git", rev = "feb7dc228a0d761129e969abd2aa02dfb3611994" }
-serde = { version = "1.0.229", features = ["derive"] }
+graph-ir = { path = "crates/graph-ir" }
+layout-core = { path = "crates/layout-core" }
+sim-kernel = { path = "crates/sim-kernel" }
+web-ports = { path = "crates/web-ports" }
+brain-fake = { path = "adapters/brain-fake" }
+serde = { version = "1.0.229", default-features = false, features = ["derive", "alloc"] }
 serde_json = "1.0.154"
-toml = "0.9"
 axum = "0.8.9"
-blake3 = "1.8"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "net", "fs", "sync", "time"] }
-tower = "0.5.3"
-tower-http = { version = "0.6.11", features = ["fs", "compression-br", "compression-gzip", "compression-zstd", "set-header"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "net", "fs", "sync", "time", "io-util"] }
+tower = { version = "0.5.3", features = ["limit"] }
+tower-http = { version = "0.6.11", features = ["compression-zstd", "compression-gzip", "set-header", "limit", "timeout"] }
+hmac = "0.12"
+sha2 = "0.10"
+flate2 = "1.1"
 leptos = { version = "0.8.23", default-features = false }
-wasm-bindgen = { version = "=0.2.130" }
-web-sys = { version = "0.3" }
-brotli = "9.1.1"
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = "0.3"
 zstd = "0.14"
 
 [workspace.lints.rust]
@@ -38,6 +48,7 @@ unsafe_code = "forbid"
 all = { level = "warn", priority = -1 }
 
 [profile.release]
+overflow-checks = true
 lto = "thin"
 codegen-units = 1
 strip = "symbols"

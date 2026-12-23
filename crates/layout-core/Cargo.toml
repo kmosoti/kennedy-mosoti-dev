@@ -1,0 +1,15 @@
+[package]
+name = "layout-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Pure no_std deterministic layered DAG layout engine"
+
+[lints]
+workspace = true
+
+[dependencies]
+graph-ir.workspace = true
+serde.workspace = true
