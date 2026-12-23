@@ -2,211 +2,385 @@
 
 use web_ports::{BrainReply, BrainRequest, CharacterBrain, CitationRef, EvidenceClass};
 
+/// Offline responder: scores each prewritten answer against the words in the
+/// question and returns the best match, or says plainly that it has none.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct FakeBrain;
 
+const MIN_SCORE: u32 = 2;
+
+struct Topic {
+    id: &'static str,
+    title: &'static str,
+    url: &'static str,
+    evidence: EvidenceClass,
+    answer: &'static str,
+    /// Whole words or phrases, lowercase with punctuation removed.
+    cues: &'static [(&'static str, u32)],
+}
+
+const NO_CLIENT_DETAILS: &str =
+    "I don't have details I can share about clients. I can tell you about the work itself, though.";
+const NO_MATCH: &str = "I don't have details on that here. Try asking what I do, where I've worked, what I'm good at, or about one of my projects. For anything else, email me at kennedy.rmosoti@gmail.com.";
+const EMPTY: &str =
+    "Ask me what I do, where I've worked, what I'm good at, or about one of my projects.";
+
+/// Earlier topics win ties.
+const TOPICS: &[Topic] = &[
+    project(
+        "repo:hexcore",
+        "HexCore source",
+        "https://github.com/MoiricDev/HexCore",
+        "HexCore makes an AI coding assistant prove its fix works. A test has to fail before the fix and pass after it. Under the hood it's a Rust state machine that does no input or output of its own.",
+        &[("hexcore", 5)],
+    ),
+    project(
+        "repo:milieu",
+        "Milieu source",
+        "https://github.com/MoiricDev/Milieu",
+        "Milieu is the screen where a person reviews and approves what an AI assistant wants to do. It works in a terminal or a browser, and connects to HexCore.",
+        &[("milieu", 5)],
+    ),
+    project(
+        "repo:nomos",
+        "Nomos source",
+        "https://github.com/MoiricDev/Nomos",
+        "Nomos keeps Linux servers set up the way you asked. It compares each server with a written description, fixes the differences, then checks that the fix worked.",
+        &[("nomos", 5)],
+    ),
+    project(
+        "repo:fabrico11y",
+        "FabricO11y source",
+        "https://github.com/MoiricDev/FabricO11y",
+        "FabricO11y collects activity records from servers. Each server keeps its own copy first, so nothing is lost if the network drops.",
+        &[("fabrico11y", 5), ("fabric", 5), ("spindle", 5)],
+    ),
+    project(
+        "repo:realms",
+        "Realms source",
+        "https://github.com/MoiricDev/Realms",
+        "Realms publishes technical documents where every claim has to link to its evidence. A claim without a source is rejected.",
+        &[("realms", 5), ("monograph", 5), ("monographs", 5)],
+    ),
+    project(
+        "repo:hephaestus",
+        "Hephaestus source",
+        "https://github.com/MoiricDev/Hephaestus",
+        "Hephaestus stores the history of a code project for the Jujutsu version control tool. It keeps one copy of repeated data and a permanent record of every check. It's an early release, v0.1.0-alpha.1.",
+        &[("hephaestus", 5), ("jj", 5), ("jujutsu", 5)],
+    ),
+    work(
+        "rec:repave",
+        "The frozen rebuilds",
+        "/#frozen-rebuilds",
+        "Server rebuilds were freezing for more than 90 minutes. One program was sending messages and the other never read them, so both ended up waiting forever. I made the second program read as it went and tightened up the retries. Failures went from 18 of 63 to 4 of 67 over comparable 30-day windows.",
+        &[
+            ("pipe", 4),
+            ("deadlock", 4),
+            ("repave", 4),
+            ("90", 4),
+            ("rebuild", 3),
+            ("rebuilds", 3),
+            ("froze", 3),
+            ("frozen", 3),
+            ("freezing", 3),
+            ("stall", 3),
+            ("stalled", 3),
+            ("bug", 2),
+            ("hang", 2),
+            ("stuck", 2),
+        ],
+    ),
+    work(
+        "rec:forwarder",
+        "Safe updates",
+        "/#safe-updates",
+        "I split one large SaltStack configuration into smaller pieces and rolled it out across more than 3,000 Red Hat Linux servers. Each change went to a small test group first, then out in waves, with systemd, SELinux and patch checks along the way.",
+        &[
+            ("salt", 4),
+            ("saltstack", 4),
+            ("forwarder", 4),
+            ("forwarders", 4),
+            ("rhel", 4),
+            ("selinux", 4),
+            ("canary", 4),
+            ("rollout", 4),
+            ("rollouts", 4),
+            ("systemd", 3),
+            ("servers", 2),
+            ("fleet", 2),
+            ("update", 2),
+            ("updates", 2),
+            ("linux", 2),
+        ],
+    ),
+    work(
+        "rec:splunk",
+        "Room for more logs",
+        "/#more-logs",
+        "Splunk is where the servers' activity records are stored and searched. I added 14 machines for storage and 2 for searching, scripted access changes across more than 3,000 user roles, and built 23 automatic checks that every dashboard has to pass before it goes live.",
+        &[
+            ("splunk", 4),
+            ("indexer", 4),
+            ("indexers", 4),
+            ("dashboard", 4),
+            ("dashboards", 4),
+            ("logs", 3),
+            ("topology", 3),
+            ("scale out", 3),
+            ("scale", 1),
+        ],
+    ),
+    work(
+        "rec:logstash",
+        "Catching silent failures",
+        "/#silent-failures",
+        "I went through 25,234 automation events to find where Logstash and Kafka settings no longer matched what they should be. Then I set up regular checks on which servers are covered, whether monitoring is running, and which security certificates are about to expire.",
+        &[
+            ("logstash", 4),
+            ("kafka", 4),
+            ("drift", 4),
+            ("watcher", 4),
+            ("expiry", 4),
+            ("monitoring", 3),
+        ],
+    ),
+    about(
+        "rec:aws",
+        "Experience",
+        "/#experience",
+        "I was an Associate Solutions Architect at Amazon Web Services in Austin from January to November 2023. I supported architecture reviews covering availability, security, scale and performance, and built cost tools for companies moving to the cloud.",
+        &[("aws", 3), ("amazon", 3), ("architect", 3)],
+    ),
+    about(
+        "rec:skills",
+        "Skills",
+        "/#skills",
+        "I mostly work with Python, Bash, SQL, Linux, SaltStack and Splunk. I also use Kafka, Logstash and AWS, and write Rust in my own time. I'm certified in AWS (Solutions Architect Associate), Splunk (Admin, Power User and User) and Cribl.",
+        &[
+            ("skill", 4),
+            ("skills", 4),
+            ("good at", 4),
+            ("certified", 4),
+            ("certification", 4),
+            ("certifications", 4),
+            ("certificate", 4),
+            ("certificates", 4),
+            ("certs", 4),
+            ("cribl", 4),
+            ("languages", 4),
+            ("tech stack", 4),
+            ("tools", 2),
+            ("technologies", 3),
+            ("python", 3),
+            ("bash", 3),
+            ("sql", 3),
+            ("javascript", 3),
+            ("rust", 3),
+        ],
+    ),
+    about(
+        "rec:education",
+        "Education",
+        "/#experience",
+        "I have a B.S. in Software Engineering from the University of Texas at Arlington, finished in December 2022.",
+        &[
+            ("education", 4),
+            ("degree", 4),
+            ("university", 4),
+            ("college", 4),
+            ("school", 4),
+            ("study", 3),
+            ("studied", 3),
+        ],
+    ),
+    about(
+        "rec:career",
+        "Experience",
+        "/#experience",
+        "I'm an Engineer in observability and infrastructure at NETbuilder in Plano, Texas, where I've been since August 2024. I also review AI-written code now and then for DataAnnotation. Before that I worked at AWS, NCR Voyix and ServiceLink.",
+        &[
+            ("experience", 4),
+            ("career", 4),
+            ("netbuilder", 4),
+            ("worked", 3),
+            ("employer", 3),
+            ("job history", 4),
+            ("background", 3),
+            ("history", 2),
+            ("dataannotation", 4),
+            ("ncr", 4),
+            ("servicelink", 4),
+        ],
+    ),
+    about(
+        "rec:resume",
+        "Start an email",
+        "mailto:kennedy.rmosoti@gmail.com?subject=Resume%20request",
+        "I send my résumé on request. Email me at kennedy.rmosoti@gmail.com and I'll reply with a link.",
+        &[("resume", 5), ("résumé", 5), ("cv", 5)],
+    ),
+    about(
+        "rec:contact",
+        "Start an email",
+        "mailto:kennedy.rmosoti@gmail.com",
+        "Email is best: kennedy.rmosoti@gmail.com. I'm also on LinkedIn at linkedin.com/in/kennedymosoti.",
+        &[
+            ("contact", 4),
+            ("email", 4),
+            ("reach", 4),
+            ("linkedin", 4),
+            ("hire", 4),
+            ("hiring", 4),
+            ("available", 3),
+            ("availability", 3),
+            ("get in touch", 4),
+            ("talk", 2),
+        ],
+    ),
+    project(
+        "rec:projects",
+        "See the projects",
+        "/moiric",
+        "Outside work I build six open-source tools in Rust: HexCore, Milieu, Nomos, FabricO11y, Realms and Hephaestus. Ask me about any of them, or try the demos.",
+        &[
+            ("project", 4),
+            ("projects", 4),
+            ("moiric", 4),
+            ("moiricdev", 4),
+            ("open source", 4),
+            ("github", 3),
+            ("repos", 4),
+        ],
+    ),
+    about(
+        "rec:about",
+        "Read about my work",
+        "/#work",
+        "I'm Kennedy Mosoti. I look after thousands of Linux servers for work: updating them safely, keeping watch on them, and finding out what went wrong when something breaks.",
+        &[
+            ("whoami", 4),
+            ("who are you", 4),
+            ("your name", 3),
+            ("focus", 3),
+            ("what do you do", 4),
+            ("your job", 4),
+            ("your work", 2),
+            ("about you", 4),
+            ("about yourself", 4),
+            ("kennedy", 2),
+        ],
+    ),
+];
+
+const fn topic(
+    evidence: EvidenceClass,
+    id: &'static str,
+    title: &'static str,
+    url: &'static str,
+    answer: &'static str,
+    cues: &'static [(&'static str, u32)],
+) -> Topic {
+    Topic {
+        id,
+        title,
+        url,
+        evidence,
+        answer,
+        cues,
+    }
+}
+
+const fn project(
+    id: &'static str,
+    title: &'static str,
+    url: &'static str,
+    answer: &'static str,
+    cues: &'static [(&'static str, u32)],
+) -> Topic {
+    topic(EvidenceClass::Independent, id, title, url, answer, cues)
+}
+
+const fn work(
+    id: &'static str,
+    title: &'static str,
+    url: &'static str,
+    answer: &'static str,
+    cues: &'static [(&'static str, u32)],
+) -> Topic {
+    topic(EvidenceClass::Production, id, title, url, answer, cues)
+}
+
+const fn about(
+    id: &'static str,
+    title: &'static str,
+    url: &'static str,
+    answer: &'static str,
+    cues: &'static [(&'static str, u32)],
+) -> Topic {
+    topic(EvidenceClass::Prior, id, title, url, answer, cues)
+}
+
+/// Lowercases and collapses everything but letters and digits to single
+/// spaces, padded so that `" cue "` only ever matches whole words.
+fn normalize(question: &str) -> String {
+    let lower = question.to_lowercase();
+    let words: Vec<&str> = lower
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect();
+    format!(" {} ", words.join(" "))
+}
+
+fn score(topic: &Topic, text: &str) -> u32 {
+    topic
+        .cues
+        .iter()
+        .filter(|(cue, _)| text.contains(&format!(" {cue} ")))
+        .map(|(_, weight)| weight)
+        .sum()
+}
+
 impl CharacterBrain for FakeBrain {
     fn respond(&self, req: &BrainRequest) -> BrainReply {
-        let q = req.question.trim().to_ascii_lowercase();
-        if q.is_empty() {
-            return BrainReply {
-                answer: String::from(
-                    "Ask about production Linux/Salt/Splunk work or any public MoiricDev repo (HexCore, Milieu, Nomos, FabricO11y, Realms, Hephaestus).",
-                ),
-                evidence: EvidenceClass::Independent,
-                citations: vec![],
-            };
+        let text = normalize(&req.question);
+        if text.trim().is_empty() {
+            return uncited(EMPTY);
         }
-        if q.contains("hexcore") {
-            return reply(
-                "HexCore is a Sans-I/O hexagonal Rust runtime with a 3-zone prefix cache and OracleWarrantProof gating (pre-image exit != 0, patched exit == 0).",
-                EvidenceClass::Independent,
-                cite(
-                    "repo:hexcore",
-                    "MoiricDev/HexCore",
-                    "https://github.com/MoiricDev/HexCore",
-                    EvidenceClass::Independent,
-                ),
-            );
-        }
-        if q.contains("milieu") {
-            return reply(
-                "Milieu connects to a headless HexCore daemon over a Unix domain socket, rendering a Ratatui workbench and loopback SSE gateway with MILIEU_VCR replay.",
-                EvidenceClass::Independent,
-                cite(
-                    "repo:milieu",
-                    "MoiricDev/Milieu",
-                    "https://github.com/MoiricDev/Milieu",
-                    EvidenceClass::Independent,
-                ),
-            );
-        }
-        if q.contains("nomos") {
-            return reply(
-                "Nomos reconciles Linux host state against a compiled Canon via native D-Bus, netlink, and systemd interfaces, verifying postconditions after apply.",
-                EvidenceClass::Independent,
-                cite(
-                    "repo:nomos",
-                    "MoiricDev/Nomos",
-                    "https://github.com/MoiricDev/Nomos",
-                    EvidenceClass::Independent,
-                ),
-            );
-        }
-        if q.contains("fabric") || q.contains("spindle") {
-            return reply(
-                "FabricO11y separates local Spindle custody logs from canonical query projections so observations survive dropped SSH links.",
-                EvidenceClass::Independent,
-                cite(
-                    "repo:fabrico11y",
-                    "MoiricDev/FabricO11y",
-                    "https://github.com/MoiricDev/FabricO11y",
-                    EvidenceClass::Independent,
-                ),
-            );
-        }
-        if q.contains("realms") || q.contains("monograph") {
-            return reply(
-                "Realms composes living Monographs over shared immutable evidence nodes behind Lean 4 and Z3 publication invariants.",
-                EvidenceClass::Independent,
-                cite(
-                    "repo:realms",
-                    "MoiricDev/Realms",
-                    "https://github.com/MoiricDev/Realms",
-                    EvidenceClass::Independent,
-                ),
-            );
-        }
-        if q.contains("hephaestus") || q.contains("jj") {
-            return reply(
-                "Hephaestus (v0.1.0-alpha.1) is a Jujutsu (jj-lib) storage backend with FastCDC BLAKE3 CAS bundles, SQLite WAL LTX1 snapshots, and orthogonal MMR audit logs.",
-                EvidenceClass::Independent,
-                cite(
-                    "repo:hephaestus",
-                    "MoiricDev/Hephaestus",
-                    "https://github.com/MoiricDev/Hephaestus",
-                    EvidenceClass::Independent,
-                ),
-            );
-        }
-        if q.contains("pipe") || q.contains("deadlock") || q.contains("repave") {
-            return reply(
-                "Diagnosed and eliminated 90+ minute Python rebuild-supervisor stalls caused by unread subprocess output pipes; hardened orchestration with active draining, bounded I/O, explicit terminal states, and safer retries (failed transactions fell from 18/63 to 4/67 across comparable 30-day windows).",
-                EvidenceClass::Production,
-                cite(
-                    "rec:repave",
-                    "Rebuild supervisor RCA record",
-                    "https://kennedy.mosoti.dev/",
-                    EvidenceClass::Production,
-                ),
-            );
-        }
-        if q.contains("salt")
-            || q.contains("forwarder")
-            || q.contains("rhel")
-            || q.contains("selinux")
+        if [" client ", " clients ", " customer ", " customers "]
+            .iter()
+            .any(|w| text.contains(w))
         {
-            return reply(
-                "Refactored composable SaltStack Splunk forwarder configs across a 3,000+ RHEL host fleet with least-privilege systemd controls, staged rollout checks, SELinux fcontext/restorecon labeling, and canary RHEL/DNF patch-posture validation.",
-                EvidenceClass::Production,
-                cite(
-                    "rec:forwarder",
-                    "RHEL fleet convergence record",
-                    "https://kennedy.mosoti.dev/",
-                    EvidenceClass::Production,
-                ),
-            );
+            return uncited(NO_CLIENT_DETAILS);
         }
-        if q.contains("splunk")
-            || q.contains("scale")
-            || q.contains("topology")
-            || q.contains("dashboard")
-        {
-            return reply(
-                "Expanded a distributed Splunk Enterprise topology by 14 indexers and 2 search heads, automated search-filter policy updates across 3,000+ Splunk roles in Python, and built a dashboard publishing pipeline enforcing 23 JSON validation rules.",
-                EvidenceClass::Production,
-                cite(
-                    "rec:splunk",
-                    "Splunk scale-out & validation record",
-                    "https://kennedy.mosoti.dev/",
-                    EvidenceClass::Production,
-                ),
-            );
+        let mut best: Option<(&Topic, u32)> = None;
+        for topic in TOPICS {
+            let s = score(topic, &text);
+            if s >= MIN_SCORE && best.is_none_or(|(_, top)| s > top) {
+                best = Some((topic, s));
+            }
         }
-        if q.contains("skill")
-            || q.contains("certif")
-            || q.contains("aws")
-            || q.contains("cribl")
-            || q.contains("stack")
-        {
-            return reply(
-                "Languages: Python, Bash, SQL, JavaScript, Rust (independent). Infra: SaltStack, RHEL/Linux, systemd, SELinux, DNF, VMware vRA APIs, AWS. Observability: Splunk Enterprise, SPL, HEC, Kafka, Logstash, OpenTelemetry (independent). Certs: AWS SAA, Splunk Admin/Power User/User, Cribl User.",
-                EvidenceClass::Production,
-                cite(
-                    "rec:skills",
-                    "Skills & certifications",
-                    "https://kennedy.mosoti.dev/",
-                    EvidenceClass::Production,
-                ),
-            );
-        }
-        if q.contains("logstash")
-            || q.contains("kafka")
-            || q.contains("certificate")
-            || q.contains("cert-exp")
-            || q.contains("watcher")
-        {
-            return reply(
-                "Reconciled Logstash configs against source truth by analyzing 25,234 Logstash/Kafka automation telemetry events, and added scheduled host inventory, watcher state, and certificate-expiry visibility.",
-                EvidenceClass::Production,
-                cite(
-                    "rec:logstash",
-                    "Logstash/Kafka reconciliation record",
-                    "https://kennedy.mosoti.dev/",
-                    EvidenceClass::Production,
-                ),
-            );
-        }
-        if q.contains("experience")
-            || q.contains("role")
-            || q.contains("netbuilder")
-            || q.contains("career")
-        {
-            return reply(
-                "Engineer (Observability & Infrastructure) at NETbuilder (Aug 2024 – Present, Plano, TX; formerly Associate Observability Engineer). Previously DataAnnotation.tech (Jan 2024 – Present), AWS Associate Solutions Architect (2023), NCR Voyix intern (2022), ServiceLink (2019–2022), B.S. Software Engineering UT Arlington (Dec 2022).",
-                EvidenceClass::Production,
-                cite(
-                    "rec:career",
-                    "Experience timeline",
-                    "https://kennedy.mosoti.dev/",
-                    EvidenceClass::Production,
-                ),
-            );
-        }
+        let Some((topic, _)) = best else {
+            return uncited(NO_MATCH);
+        };
         BrainReply {
-            answer: String::from(
-                "I don't have details on that here — try asking about HexCore, Milieu, Nomos, FabricO11y, Realms, Hephaestus, Splunk scale-out, SaltStack/RHEL, Logstash/Kafka, skills, or career.",
-            ),
-            evidence: EvidenceClass::Independent,
-            citations: vec![],
+            answer: String::from(topic.answer),
+            evidence: topic.evidence,
+            citations: vec![CitationRef {
+                id: String::from(topic.id),
+                title: String::from(topic.title),
+                url: String::from(topic.url),
+                evidence: topic.evidence,
+            }],
         }
     }
 }
 
-fn reply(answer: &str, evidence: EvidenceClass, citation: CitationRef) -> BrainReply {
+fn uncited(answer: &str) -> BrainReply {
     BrainReply {
         answer: String::from(answer),
-        evidence,
-        citations: vec![citation],
-    }
-}
-
-fn cite(id: &str, title: &str, url: &str, evidence: EvidenceClass) -> CitationRef {
-    CitationRef {
-        id: String::from(id),
-        title: String::from(title),
-        url: String::from(url),
-        evidence,
+        evidence: EvidenceClass::Independent,
+        citations: vec![],
     }
 }
 
@@ -214,30 +388,72 @@ fn cite(id: &str, title: &str, url: &str, evidence: EvidenceClass) -> CitationRe
 mod tests {
     use super::*;
 
+    fn ask(question: &str) -> BrainReply {
+        FakeBrain.respond(&BrainRequest {
+            question: String::from(question),
+        })
+    }
+
+    fn topic_for(question: &str) -> String {
+        ask(question)
+            .citations
+            .first()
+            .map(|c| c.id.clone())
+            .unwrap_or_default()
+    }
+
     #[test]
     fn grounds_known_and_rejects_unknown_queries() {
-        let brain = FakeBrain;
-        let rep = brain.respond(&BrainRequest {
-            question: String::from("Tell me about HexCore"),
-        });
+        let rep = ask("Tell me about HexCore");
         assert_eq!(rep.evidence, EvidenceClass::Independent);
         assert_eq!(rep.citations.len(), 1);
         assert_eq!(rep.citations[0].id, "repo:hexcore");
 
-        let prod = brain.respond(&BrainRequest {
-            question: String::from("What happened with the pipe deadlock?"),
-        });
+        let prod = ask("What happened with the pipe deadlock?");
         assert_eq!(prod.evidence, EvidenceClass::Production);
 
-        let certs = brain.respond(&BrainRequest {
-            question: String::from("What are your certifications and skills?"),
-        });
+        let certs = ask("What are your certifications and skills?");
         assert_eq!(certs.citations[0].id, "rec:skills");
 
-        let unk = brain.respond(&BrainRequest {
-            question: String::from("What is your private client name?"),
-        });
+        let unk = ask("What is your private client name?");
         assert!(unk.answer.starts_with("I don't have details"));
         assert!(unk.citations.is_empty());
+    }
+
+    #[test]
+    fn answers_the_questions_visitors_actually_type() {
+        for (question, id) in [
+            ("whoami", "rec:about"),
+            ("focus", "rec:about"),
+            ("What do you do?", "rec:about"),
+            ("experience", "rec:career"),
+            ("Where have you worked?", "rec:career"),
+            ("what did you do at AWS?", "rec:aws"),
+            ("Are you AWS certified?", "rec:skills"),
+            ("What are you good at?", "rec:skills"),
+            ("skills", "rec:skills"),
+            ("resume", "rec:resume"),
+            ("Can I see your résumé?", "rec:resume"),
+            ("contact", "rec:contact"),
+            ("are you available for hire?", "rec:contact"),
+            ("How do I reach you?", "rec:contact"),
+            ("What was the 90-minute bug?", "rec:repave"),
+            ("did you go to college", "rec:education"),
+            ("projects", "rec:projects"),
+        ] {
+            assert_eq!(topic_for(question), id, "{question}");
+        }
+    }
+
+    #[test]
+    fn does_not_guess_from_a_weak_or_partial_word() {
+        for question in [
+            "how do you scale a team?",
+            "do you know kubernetes?",
+            "what is your favourite food",
+            "asdf",
+        ] {
+            assert_eq!(topic_for(question), "", "{question}");
+        }
     }
 }

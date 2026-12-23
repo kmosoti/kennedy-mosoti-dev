@@ -6,7 +6,7 @@ Hexagonal Sans-I/O Rust workspace powering [kennedy.mosoti.dev](https://kennedy.
 
 - `crates/graph-ir`: `#![no_std]` `VisualSpec` intermediate representation (`Layers`, `Pipeline`, `Matrix`, `Composite`, `Graph`) with duplicate-ID, dangling-edge, and Kahn cycle validation.
 - `crates/layout-core`: `#![no_std]` deterministic layered DAG layout with barycenter crossing reduction, compact row-order preservation, viewport-driven `Right` to `Down` direction flipping, and outer-gutter polyline routing for wrapped sub-rows.
-- `crates/sim-kernel`: `#![no_std]` pure state machine driving the fleet rollout, pipe-buffer deadlock, topology scale-out, and public `MoiricDev` repository models with an FNV-1a hash-chained ledger.
+- `crates/sim-kernel`: `#![no_std]` pure state machine driving the staged rollout, pipe-buffer deadlock, and public `MoiricDev` repository models with an FNV-1a hash-chained ledger.
 - `crates/web-ports`: `#![no_std]` trait boundaries and validated trace wire types (`CharacterBrain`, `RepoCatalog`, `UserTraceEvent`).
 - `adapters/brain-fake`: Offline grounded responder emitting explicit `EvidenceClass` and pinned `CitationRef` IDs.
 - `adapters/web-ui`: Leptos `0.8.23` SSR frontend rendering semantic zero-JS HTML/CSS and SVG baselines.

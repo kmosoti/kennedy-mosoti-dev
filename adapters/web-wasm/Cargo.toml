@@ -38,6 +38,7 @@ web-sys = { workspace = true, features = [
     "HtmlElement",
     "HtmlInputElement",
     "KeyboardEvent",
+    "Location",
     "MediaQueryList",
     "NodeList",
     "Performance",
@@ -45,6 +46,7 @@ web-sys = { workspace = true, features = [
     "RequestInit",
     "RequestMode",
     "Response",
+    "Storage",
     "SubmitEvent",
     "Window",
 ] }

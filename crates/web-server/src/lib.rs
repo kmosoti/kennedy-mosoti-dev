@@ -32,6 +32,7 @@ type HmacSha256 = Hmac<Sha256>;
 type PkgAssetMap = BTreeMap<String, (&'static str, Arc<[u8]>)>;
 
 const INCONSOLATA_WOFF2: &[u8] = include_bytes!("../assets/inconsolata.woff2");
+const SCHIBSTED_GROTESK_WOFF2: &[u8] = include_bytes!("../assets/schibsted-grotesk.woff2");
 const MAX_ASK_BODY_BYTES: usize = 4 * 1024;
 const MAX_TRACE_BODY_BYTES: usize = 2 * 1024;
 const MAX_QUESTION_BYTES: usize = 512;
@@ -151,9 +152,11 @@ fn load_static_manifest(path: &FsPath) -> Option<StaticPaths> {
     let val: serde_json::Value = serde_json::from_str(&raw).ok()?;
     let init_js = val.get("init_js")?.as_str()?.to_owned();
     let font_woff2 = val.get("font_woff2")?.as_str()?.to_owned();
+    let font_sans_woff2 = val.get("font_sans_woff2")?.as_str()?.to_owned();
     Some(StaticPaths {
         init_js,
         font_woff2,
+        font_sans_woff2,
     })
 }
 
@@ -227,7 +230,14 @@ pub fn build_router(state: AppState) -> Router {
         .route("/", get(kennedy_page))
         .route("/moiric", get(moiric_page))
         .route("/healthz", get(healthz))
-        .route("/fonts/inconsolata.woff2", get(inconsolata_font))
+        .route(
+            "/fonts/inconsolata.woff2",
+            get(|| async { font(INCONSOLATA_WOFF2) }),
+        )
+        .route(
+            "/fonts/schibsted-grotesk.woff2",
+            get(|| async { font(SCHIBSTED_GROTESK_WOFF2) }),
+        )
         .route("/pkg/{file}", get(pkg_asset))
         .route("/api/spec/{repo}", get(repo_spec_json))
         .route("/api/ask", ask_route)
@@ -278,14 +288,14 @@ async fn healthz() -> StatusCode {
     StatusCode::OK
 }
 
-async fn inconsolata_font() -> Response {
+fn font(bytes: &'static [u8]) -> Response {
     (
         StatusCode::OK,
         [
             (header::CONTENT_TYPE, "font/woff2"),
             (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
         ],
-        INCONSOLATA_WOFF2,
+        bytes,
     )
         .into_response()
 }

@@ -11,6 +11,7 @@ use sim_kernel::SiteView;
 pub struct StaticPaths {
     pub init_js: String,
     pub font_woff2: String,
+    pub font_sans_woff2: String,
 }
 
 impl Default for StaticPaths {
@@ -18,6 +19,7 @@ impl Default for StaticPaths {
         Self {
             init_js: String::from("/pkg/init.js"),
             font_woff2: String::from("/fonts/inconsolata.woff2"),
+            font_sans_woff2: String::from("/fonts/schibsted-grotesk.woff2"),
         }
     }
 }
@@ -28,15 +30,30 @@ pub fn render_page(site: SiteView) -> String {
 
 pub fn render_page_with_paths(site: SiteView, paths: &StaticPaths) -> String {
     let title = match site {
-        SiteView::Kennedy => "kennedy.mosoti.dev | Platform & Observability Systems Engineer",
-        SiteView::Moiric => "moiric.mosoti.dev | Independent Rust Systems",
+        SiteView::Kennedy => "Kennedy Mosoti, Platform &amp; Observability Engineer",
+        SiteView::Moiric => "Side projects by Kennedy Mosoti",
+    };
+    let description = match site {
+        SiteView::Kennedy => {
+            "I look after thousands of Linux servers: updating them safely, keeping watch on them, and finding out what went wrong when something breaks."
+        }
+        SiteView::Moiric => {
+            "Six open-source tools built in Rust, each with a small demo you can try."
+        }
+    };
+    let url = match site {
+        SiteView::Kennedy => "https://kennedy.mosoti.dev/",
+        SiteView::Moiric => "https://kennedy.mosoti.dev/moiric",
     };
     let site_attr = match site {
         SiteView::Kennedy => "kennedy",
         SiteView::Moiric => "moiric",
     };
     let body_html = view! { <views::SiteApp site=site /> }.to_html();
-    let style = css::SITE_CSS.replace("/fonts/inconsolata.woff2", &paths.font_woff2);
+    let style = css::SITE_CSS
+        .replace("/fonts/inconsolata.woff2", &paths.font_woff2)
+        .replace("/fonts/schibsted-grotesk.woff2", &paths.font_sans_woff2);
+    let font_sans = &paths.font_sans_woff2;
     let init_js = &paths.init_js;
     format!(
         r#"<!DOCTYPE html>
@@ -45,15 +62,22 @@ pub fn render_page_with_paths(site: SiteView, paths: &StaticPaths) -> String {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%2307080a'/%3E%3Ccircle cx='8' cy='8' r='4' fill='%235eead4'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23ffd21f'/%3E%3Cpath d='M4 3h2.4v4.2L9.6 3h2.9L8.9 7.6l3.8 5.4H9.8L7.2 9.3l-.8 1V13H4z' fill='%2317181a'/%3E%3C/svg%3E">
 <title>{title}</title>
+<meta name="description" content="{description}">
+<link rel="canonical" href="{url}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{title}">
+<meta property="og:description" content="{description}">
+<meta property="og:url" content="{url}">
+<meta name="twitter:card" content="summary">
+<link rel="preload" href="{font_sans}" as="font" type="font/woff2" crossorigin>
 <style>{style}</style>
+<noscript><style>.needs-js {{ display: none !important; }}</style></noscript>
 <script type="module" src="{init_js}"></script>
 </head>
 <body>
-<div id="shell" data-theme="dark" data-site="{site_attr}">
-<div class="grid-bg" aria-hidden="true"></div>
-<div class="scan" aria-hidden="true"></div>
+<div id="shell" data-site="{site_attr}">
 {body_html}
 </div>
 </body>
