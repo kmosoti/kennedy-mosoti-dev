@@ -21,7 +21,6 @@ publish = false
 
 [workspace.dependencies]
 graph-ir = { path = "crates/graph-ir" }
-layout-core = { path = "crates/layout-core" }
 sim-kernel = { path = "crates/sim-kernel" }
 web-ports = { path = "crates/web-ports" }
 brain-fake = { path = "adapters/brain-fake" }

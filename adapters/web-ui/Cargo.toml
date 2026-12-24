@@ -20,7 +20,5 @@ csr = ["leptos/csr", "leptos/islands"]
 workspace = true
 
 [dependencies]
-graph-ir.workspace = true
-layout-core.workspace = true
 leptos.workspace = true
 sim-kernel.workspace = true

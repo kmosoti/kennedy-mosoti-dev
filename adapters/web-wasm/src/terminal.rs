@@ -1,5 +1,5 @@
-use crate::dom_render::{esc, scroll_log_bottom};
-use crate::{RuntimeCtx, el_by_id, trace};
+use crate::cards::rich;
+use crate::{RuntimeCtx, el_by_id, html_by_id, trace};
 use sim_kernel::{MoiricRepo, SiteView};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -143,6 +143,13 @@ pub fn wire(ctx: &Rc<RefCell<RuntimeCtx>>) {
     }
 }
 
+pub fn esc(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
 fn append_line(ctx: &RuntimeCtx, html: &str, cls: &str) {
     let Some(log) = el_by_id(&ctx.doc, "term-log") else {
         return;
@@ -158,7 +165,9 @@ fn append_line(ctx: &RuntimeCtx, html: &str, cls: &str) {
             let _ = log.remove_child(&first);
         }
     }
-    scroll_log_bottom(ctx, "term-log");
+    if let Some(el) = html_by_id(&ctx.doc, "term-log") {
+        el.set_scroll_top(el.scroll_height());
+    }
 }
 
 fn run_command(ctx: &Rc<RefCell<RuntimeCtx>>, raw: &str) {
@@ -169,7 +178,7 @@ fn run_command(ctx: &Rc<RefCell<RuntimeCtx>>, raw: &str) {
         trace::emit(
             &c.win,
             &c.trace_id,
-            trace::trace_site(c.state.site == SiteView::Moiric),
+            trace::trace_site(c.site == SiteView::Moiric),
             TraceKind::TerminalCmd {
                 verb: input.trace_verb().to_owned(),
             },
@@ -188,12 +197,7 @@ fn run_command(ctx: &Rc<RefCell<RuntimeCtx>>, raw: &str) {
             for r in MoiricRepo::ALL {
                 append_line(
                     &c,
-                    &format!(
-                        "<a href=\"/moiric#{}\">{}</a>: {}",
-                        r.slug(),
-                        r.name(),
-                        esc(r.plain_summary())
-                    ),
+                    &rich(&format!("{}: {}", r.name(), r.plain_summary()), None),
                     "",
                 );
             }
@@ -223,7 +227,7 @@ fn run_command(ctx: &Rc<RefCell<RuntimeCtx>>, raw: &str) {
 }
 
 fn reply_html(rep: &BrainReply) -> String {
-    let mut html = esc(&rep.answer);
+    let mut html = rich(&rep.answer, None);
     for cite in &rep.citations {
         html.push_str(&format!(
             " <a href=\"{}\">{}</a>",

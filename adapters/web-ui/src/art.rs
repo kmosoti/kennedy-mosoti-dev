@@ -162,6 +162,32 @@ pub fn teapot() -> String {
     format!("<svg class=\"art\" viewBox=\"-46 -72 92 74\" aria-hidden=\"true\">{TEAPOT}</svg>")
 }
 
+/// The duck in flight. The page stretches the flame through `--thrust`.
+pub fn ship() -> String {
+    format!(
+        "<svg class=\"art\" viewBox=\"-60 -60 120 120\"><path class=\"can flame\" d=\"M-44 -14L-84 0L-44 14Z\"/>{DUCK}</svg>"
+    )
+}
+
+/// The four fields on the map of skills.
+pub fn field_planet(index: usize) -> String {
+    let drawing = match index % 4 {
+        0 => {
+            "<circle class=\"body\" cx=\"60\" cy=\"60\" r=\"42\"/><path d=\"M24 40h52M20 62h40M32 84h54\"/>"
+        }
+        1 => {
+            "<circle class=\"can\" cx=\"60\" cy=\"60\" r=\"38\"/><path d=\"M23 52C-24 70 -6 92 42 82C104 72 150 44 134 32C126 26 110 30 95 42\"/>"
+        }
+        2 => {
+            "<circle class=\"body\" cx=\"60\" cy=\"60\" r=\"42\"/><circle class=\"feather\" cx=\"60\" cy=\"60\" r=\"21\"/><circle class=\"ink\" cx=\"60\" cy=\"60\" r=\"8\"/>"
+        }
+        _ => {
+            "<circle class=\"feather\" cx=\"60\" cy=\"60\" r=\"40\"/><path d=\"M46 52v3M74 52v3M46 70q14 12 28 0M60 20V6\"/><circle class=\"can\" cx=\"60\" cy=\"3\" r=\"6\"/>"
+        }
+    };
+    format!("<svg class=\"art\" viewBox=\"0 0 120 120\" aria-hidden=\"true\">{drawing}</svg>")
+}
+
 /// One planet per project, so the list reads as a small solar system.
 pub fn planet(index: usize) -> String {
     let detail = match index % 6 {

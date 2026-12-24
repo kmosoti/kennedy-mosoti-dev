@@ -3,6 +3,9 @@
 
 extern crate alloc;
 
+pub mod edge;
+pub mod gardener;
+pub mod oncall;
 pub mod rollout;
 pub mod specs;
 
@@ -91,6 +94,68 @@ impl MoiricRepo {
         }
     }
 
+    pub fn from_slug(slug: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|r| r.slug() == slug)
+    }
+
+    pub fn tagline(self) -> &'static str {
+        match self {
+            Self::HexCore => "Trust, but test",
+            Self::Milieu => "You hold the gate",
+            Self::Nomos => "It notices",
+            Self::FabricO11y => "Nothing gets lost",
+            Self::Realms => "Says who?",
+            Self::Hephaestus => "Never store it twice",
+        }
+    }
+
+    /// One or two everyday sentences, for the demo and the project card.
+    pub fn story(self) -> &'static str {
+        match self {
+            Self::HexCore => {
+                "An AI assistant will tell you it fixed the bug. HexCore makes it prove it: a test has to fail before the fix and pass after it."
+            }
+            Self::Milieu => {
+                "When an AI assistant wants to do something that matters, it has to stop and wait for a person. Milieu is the screen where that person decides."
+            }
+            Self::Nomos => {
+                "You describe how a server should be set up. Nomos keeps checking, and when something drifts it puts it back."
+            }
+            Self::FabricO11y => {
+                "Servers write down everything they do. FabricO11y carries those records to a safe place, and holds on to them when the connection drops."
+            }
+            Self::Realms => {
+                "Technical documents where every claim has to be tied to its evidence. No source, no entry."
+            }
+            Self::Hephaestus => {
+                "It keeps the history of a code project. If a piece hasn't changed, it keeps the one copy it already has."
+            }
+        }
+    }
+
+    pub fn technical(self) -> &'static str {
+        match self {
+            Self::HexCore => {
+                "State-machine agent runtime in no_std Rust. Takes a CoreInput, steps through nine phases, and emits EffectCommand descriptors with no clock, filesystem, or sockets. Verified requires an OracleWarrantProof (pre-image exit != 0, patched exit == 0)."
+            }
+            Self::Milieu => {
+                "Client workbench for a headless HexCore daemon. milieu-bridge speaks hexcore-protocol over a Unix domain socket with MILIEU_VCR replay, driving a Ratatui TUI and loopback SSE gateway. HexCore owns policy and approvals; Milieu renders typed protocol streams."
+            }
+            Self::Nomos => {
+                "Compares live Linux host state (D-Bus, netlink, systemd) against a compiled Canon, builds a deterministic DAG in nomos-warp, and checks observed postconditions after apply. trace reports drift without touching the host; repeat enforce on a converged host is a no-op."
+            }
+            Self::FabricO11y => {
+                "Linux host and agent observability toolkit separating local Spindle custody logs from canonical query projections over authenticated SSH tunnels. Telemetry stays buffered in Spindle across dropped links until the projection catches up."
+            }
+            Self::Realms => {
+                "Living Monographs compose claims over a shared, versioned body of immutable evidence behind Lean 4 and Z3 publication checks. Every published claim links back to a pinned evidence reference."
+            }
+            Self::Hephaestus => {
+                "Jujutsu (jj-lib) storage backend with FastCDC BLAKE3 chunks in GRNB0002 Zstd bundles, SQLite WAL LTX1 snapshots, and orthogonal MMR audit logs. Released alpha (v0.1.0-alpha.1). Decision and Observation proofs attach without rewriting commit hashes."
+            }
+        }
+    }
+
     pub fn plain_summary(self) -> &'static str {
         match self {
             Self::HexCore => {
@@ -113,6 +178,34 @@ impl MoiricRepo {
             }
         }
     }
+}
+
+/// A stretch of prose, split wherever it names one of the projects.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Piece<'a> {
+    Text(&'a str),
+    Project(MoiricRepo),
+}
+
+/// Splits `text` around project names so a page can attach a card to each.
+pub fn mentions(text: &str) -> Vec<Piece<'_>> {
+    let mut out = Vec::new();
+    let mut rest = text;
+    while let Some((at, repo)) = MoiricRepo::ALL
+        .into_iter()
+        .filter_map(|r| rest.find(r.name()).map(|at| (at, r)))
+        .min_by_key(|(at, _)| *at)
+    {
+        if at > 0 {
+            out.push(Piece::Text(&rest[..at]));
+        }
+        out.push(Piece::Project(repo));
+        rest = &rest[at + repo.name().len()..];
+    }
+    if !rest.is_empty() {
+        out.push(Piece::Text(rest));
+    }
+    out
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

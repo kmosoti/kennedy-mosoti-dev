@@ -2215,8 +2215,6 @@ dependencies = [
 name = "web-ui"
 version = "0.1.0"
 dependencies = [
- "graph-ir",
- "layout-core",
  "leptos",
  "sim-kernel",
 ]
@@ -2225,9 +2223,7 @@ dependencies = [
 name = "web-wasm"
 version = "0.1.0"
 dependencies = [
- "graph-ir",
  "js-sys",
- "layout-core",
  "serde_json",
  "sim-kernel",
  "wasm-bindgen",
