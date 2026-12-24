@@ -1,20 +1,53 @@
 use crate::art;
-use crate::render_ir::RenderSpec;
 use leptos::prelude::*;
-use sim_kernel::{MoiricRepo, SimState, SiteView, specs};
+use sim_kernel::edge::Part;
+use sim_kernel::gardener::Mood;
+use sim_kernel::oncall::{Move, OPENING};
+use sim_kernel::{MoiricRepo, Piece, SiteView, mentions};
 
 #[component]
 pub fn SiteApp(site: SiteView) -> impl IntoView {
-    let st = SimState::default();
     let is_k = site == SiteView::Kennedy;
     view! {
         <SiteNav on_projects=!is_k />
         {if is_k {
-            view! { <KennedyView st=st /> }.into_any()
+            view! { <KennedyView /> }.into_any()
         } else {
-            view! { <MoiricView st=st /> }.into_any()
+            view! { <MoiricView /> }.into_any()
         }}
         <SiteFooter />
+        <ProjectCard />
+    }
+}
+
+/// Text in which every project name opens a card. Without WASM the names are
+/// ordinary links.
+#[component]
+fn Prose(text: &'static str) -> impl IntoView {
+    mentions(text)
+        .into_iter()
+        .map(|piece| match piece {
+            Piece::Text(s) => s.into_any(),
+            Piece::Project(r) => view! {
+                <a class="pj" href=format!("/moiric#{}", r.slug()) data-card=r.slug()>{r.name()}</a>
+            }
+            .into_any(),
+        })
+        .collect_view()
+}
+
+#[component]
+fn ProjectCard() -> impl IntoView {
+    view! {
+        <div id="card" role="dialog" hidden>
+            <h3 id="card-name"></h3>
+            <p id="card-tag"></p>
+            <p id="card-story"></p>
+            <div class="btns">
+                <a class="btn" id="card-source" href="https://github.com/MoiricDev">"Source code"</a>
+                <a class="btn alt" id="card-play" href="/moiric">"Play with it"</a>
+            </div>
+        </div>
     }
 }
 
@@ -57,6 +90,7 @@ fn SiteFooter() -> impl IntoView {
             <div class="wrap">
                 <div>
                 <h2>"You have reached the edge of the site. Everything is fine."</h2>
+                <p>"Find me on LinkedIn as "<a href="https://www.linkedin.com/in/kennedymosoti">"kennedymosoti"</a>", or write to me."</p>
                 <a class="mail" href="mailto:kennedy.rmosoti@gmail.com">"kennedy.rmosoti@gmail.com"</a>
                 <ul class="links">
                     <li><a href="mailto:kennedy.rmosoti@gmail.com?subject=Resume%20request">"Ask for my résumé"</a></li>
@@ -71,36 +105,63 @@ fn SiteFooter() -> impl IntoView {
 }
 
 #[component]
-fn KennedyView(st: SimState) -> impl IntoView {
+fn KennedyView() -> impl IntoView {
     view! {
         <main>
-            <section class="hero">
-                <div class="wrap">
-                    <div>
-                        <h1>"Kennedy Mosoti"</h1>
-                        <p class="role">"Platform & Observability Systems Engineer"</p>
-                        <p class="lead">
-                            "I'm a platform and observability engineer at NETbuilder in Plano, Texas. I build automation and monitoring software for large Linux environments: safe rollouts, log pipelines, and tracking down failures across systems. Outside work, I build open-source systems tools in Rust."
-                        </p>
-                        <ul class="links">
-                            <li><a href="#contact">"Get in touch"</a></li>
-                            <li><a href="https://www.linkedin.com/in/kennedymosoti">"LinkedIn"</a></li>
-                            <li><a href="https://github.com/kmosoti">"GitHub"</a></li>
-                        </ul>
-                    </div>
-                    {view! { <Terminal /> }.into_any()}
-                </div>
-                <div class="scene" inner_html=art::planet_scene()></div>
+            {view! { <Hero /> }.into_any()}
+            <section class="section wrap ask" aria-labelledby="ask">
+                <h2 id="ask">"Ask me anything"</h2>
+                <Terminal />
             </section>
             <div id="work">
+                {view! { <OnCall /> }.into_any()}
                 {view! { <SafeUpdates /> }.into_any()}
-                {view! { <FrozenRebuilds st=st /> }.into_any()}
                 {view! { <MoreLogs /> }.into_any()}
                 {view! { <SilentFailures /> }.into_any()}
             </div>
+            <section class="play" id="projects">
+                <div class="wrap">
+                    <h2>"Six things I build for fun"</h2>
+                    <Playground />
+                </div>
+            </section>
+            {view! { <SiteMap /> }.into_any()}
+            {view! { <Heading /> }.into_any()}
             {view! { <Experience /> }.into_any()}
-            {view! { <Projects /> }.into_any()}
         </main>
+    }
+}
+
+#[component]
+fn Hero() -> impl IntoView {
+    let chip = |m: Mood| view! { <li data-mood=m.slug()>{m.label()}</li> };
+    view! {
+        <section class="hero">
+            <div class="wrap">
+                <div class="intro">
+                    <h1>"Kennedy Mosoti"</h1>
+                    <p class="role">"Platform & Observability Systems Engineer"</p>
+                    <p class="lead">
+                        "I keep thousands of Linux servers updated and healthy, and work out what went wrong when something breaks. I work at NETbuilder in Plano, Texas."
+                    </p>
+                    <ul class="links">
+                        <li><a href="#contact">"Get in touch"</a></li>
+                        <li><a href="https://www.linkedin.com/in/kennedymosoti">"LinkedIn"</a></li>
+                        <li><a href="https://github.com/kmosoti">"GitHub"</a></li>
+                    </ul>
+                    <p class="say needs-js" id="say" role="status">"Spin the planet. Poke a server. Throw the duck. Click the ground to plant something."</p>
+                    <button type="button" class="btn needs-js" id="btn-trouble">"Cause a problem"</button>
+                </div>
+                <div class="mind needs-js" id="mind">
+                    <h2>"What the gardener is thinking"</h2>
+                    <ol class="round">{Mood::ROUND.map(chip).collect_view()}</ol>
+                    <ul class="asides">{Mood::ASIDES.map(chip).collect_view()}</ul>
+                    <p id="thought"></p>
+                </div>
+            </div>
+            <canvas class="needs-js" id="world" role="img" aria-label="A slowly turning planet of servers. A gardener in a space suit walks to any server that needs help, while a rubber duck in a helmet floats past."></canvas>
+            <noscript><div class="scene" inner_html=art::planet_scene()></div></noscript>
+        </section>
     }
 }
 
@@ -119,7 +180,7 @@ fn Terminal() -> impl IntoView {
             <div class="term-top"><span>"kennedy@mosoti.dev:~"</span><span>"mood: optimistic"</span></div>
             <div class="term-log" id="term-log" role="log" tabindex="0" aria-label="Answers">
                 <div class="tline cmd">"$ whoami"</div>
-                <div class="tline">"Kennedy Mosoti. Platform and observability engineer. I build automation and monitoring software for Linux systems, and Rust tools on the side."</div>
+                <div class="tline">"Kennedy Mosoti. I keep servers running."</div>
                 <div class="tline needs-js">"Welcome aboard. Pick a question or type your own. The answers are prewritten, so if one is missing, email me."</div>
             </div>
             <div class="term-chips needs-js">
@@ -175,37 +236,52 @@ fn SafeUpdates() -> impl IntoView {
 }
 
 #[component]
-fn FrozenRebuilds(st: SimState) -> impl IntoView {
+fn OnCall() -> impl IntoView {
+    let button = |m: Move| {
+        view! {
+            <button type="button" class=if m == Move::ReadMessages { "btn fix" } else { "btn alt" } data-move=m.slug() hidden=m == Move::ReadMessages>
+                {m.label()}
+            </button>
+        }
+    };
     view! {
-        <section class="story" id="frozen-rebuilds">
+        <section class="story night" id="frozen-rebuilds">
             <div class="wrap">
-                <div class="split">
-                    <div>
-                        <h2>"Why rebuilds froze for 90 minutes"</h2>
-                        <p>
-                            "Rebuilding a server is a job run by two programs. One does the work and sends messages about its progress. The other is meant to read them."
-                        </p>
-                        <p>
-                            "It wasn't reading them. Messages piled up like letters behind a door until no more would fit, and then both programs sat waiting for each other. I found the cause and made the second program read as it goes."
-                        </p>
+                <div class="late">
+                    <h2>"It's the middle of the night, and you're on call"</h2>
+                    <div class="needs-js" id="clock" role="img" aria-label="A clock showing the time in the story">"3:02"</div>
+                </div>
+                <div class="needs-js">
+                    <canvas id="tube" role="img" aria-label="A job on the left, a tube carrying its messages, and a supervisor on the right"></canvas>
+                    <p id="news" role="status">{OPENING}</p>
+                    <div class="moves" id="moves">
+                        <div><h3>"Look around"</h3><div class="btns">{Move::CLUES.map(button).collect_view()}</div></div>
+                        <div><h3>"Do something"</h3><div class="btns">{Move::ACTIONS.map(button).collect_view()}</div></div>
                     </div>
-                    <div class="demo">
-                        <div id="mount-pipe"><RenderSpec spec=specs::pipe_spec(&st) /></div>
-                        <div class="btns needs-js" style="margin-top:14px">
-                            <button type="button" class="btn" id="btn-drain">"Start reading the messages"</button>
-                        </div>
+                    <div class="btns after">
+                        <button type="button" class="btn alt" id="btn-answer">"Skip to the answer"</button>
+                        <button type="button" class="btn alt" id="btn-replay" hidden>"Play again"</button>
                     </div>
                 </div>
-                <div class="tallies">
-                    <Tally label="Before: 18 of 63 failed" failed=18 total=63 />
-                    <Tally label="After: 4 of 67 failed" failed=4 total=67 />
-                </div>
-                <details>
-                    <summary>"The technical version"</summary>
+                <div id="answer" tabindex="-1">
+                    <h3>"I solved this one for real"</h3>
                     <p>
-                        "A Python supervisor never drained its child process's output, so the OS pipe buffer filled, the child blocked in write(), and the supervisor waited on a process that could not exit. I added active draining, bounded I/O, explicit terminal states and safer retries. The stalls stopped, and failed transactions fell from 18/63 to 4/67 across comparable 30-day windows."
+                        "Server rebuilds were freezing for more than 90 minutes. One program was sending messages, and the program in charge never read them. Once the tube was full, each waited for the other, forever."
                     </p>
-                </details>
+                    <p>
+                        "I made it read as it went, and retry more carefully. Failures fell from 18 in 63 to 4 in 67, over comparable 30-day periods."
+                    </p>
+                    <div class="tallies">
+                        <Tally label="Before: 18 of 63 failed" failed=18 total=63 />
+                        <Tally label="After: 4 of 67 failed" failed=4 total=67 />
+                    </div>
+                    <details>
+                        <summary>"The technical version"</summary>
+                        <p>
+                            "A Python supervisor never drained its child process's output, so the OS pipe buffer filled, the child blocked in write(), and the supervisor waited on a process that could not exit. I added active draining, bounded I/O, explicit terminal states and safer retries. The stalls stopped, and failed transactions fell from 18/63 to 4/67 across comparable 30-day windows."
+                        </p>
+                    </details>
+                </div>
             </div>
         </section>
     }
@@ -299,7 +375,7 @@ fn Experience() -> impl IntoView {
         <section class="section wrap" id="experience">
             <h2>"Experience"</h2>
             <div class="jobs">
-                <Job when="Aug 2024 to now" title="Engineer, Observability & Infrastructure, NETbuilder" body="Everything above. I also lead investigations when incidents cross several systems, and take on-call escalations. I joined as an Associate Observability Engineer." />
+                <Job when="Aug 2024 to now" title="Engineer, Observability & Infrastructure, NETbuilder" body="The work stories above. I also lead investigations when incidents cross several systems, and take on-call escalations. I joined as an Associate Observability Engineer." />
                 <Job when="Jan 2024 to now" title="AI Code Evaluation Contractor, DataAnnotation" body="Occasional remote work. I review Python, JavaScript and SQL written by AI for mistakes, edge cases and clarity." />
                 <Job when="Jan to Nov 2023" title="Associate Solutions Architect, Amazon Web Services" body="Supported architecture reviews covering availability, security, scale and performance, and built cost tools for companies moving to the cloud. Based in Austin." />
                 <Job when="Dec 2022" title="B.S. in Software Engineering, University of Texas at Arlington" />
@@ -325,73 +401,168 @@ fn Experience() -> impl IntoView {
     }
 }
 
+/// The project tabs, the demo on its canvas, and the diagram underneath.
 #[component]
-fn Projects() -> impl IntoView {
+fn Playground() -> impl IntoView {
     view! {
-        <section class="section wrap" id="projects">
-            <h2>"What I build outside work"</h2>
-            <div class="projects">
-                {MoiricRepo::ALL.into_iter().map(|repo| view! {
-                    <div>
-                        <h3>{repo.name()}</h3>
-                        <p>{repo.plain_summary()}</p>
-                        <ul class="links">
-                            <li><a href=format!("/moiric#{}", repo.slug()) aria-label=format!("Try {}", repo.name())>"Try it"</a></li>
-                            <li><a href=repo.repo_url() aria-label=format!("{} source code", repo.name())>"Source code"</a></li>
-                        </ul>
-                    </div>
+        <div class="needs-js">
+            <div id="demo-tabs" role="group" aria-label="Projects">
+                {MoiricRepo::ALL.into_iter().enumerate().map(|(i, repo)| view! {
+                    <button type="button" data-repo=repo.slug() aria-pressed="false">
+                        <span inner_html=art::planet(i)></span>
+                        <b>{repo.name()}</b>
+                        <small>{repo.layer_label()}</small>
+                    </button>
                 }).collect_view()}
+            </div>
+            <div class="about"><h3 id="demo-name"></h3><p id="demo-story"></p></div>
+            <canvas id="demo" role="img" aria-label="An interactive drawing of the chosen project. The buttons below do everything the drawing does."></canvas>
+            <p class="tell" id="demo-news" role="status"></p>
+            <div class="btns" id="demo-actions"></div>
+            <h3 class="how">"How it's put together"</h3>
+            <canvas id="flow" role="img" aria-label="A diagram of the project's parts, with messages moving between them"></canvas>
+            <details>
+                <summary>"The technical version"</summary>
+                <p id="demo-technical"></p>
+                <p><span id="demo-status"></span>". "<a id="demo-source" href="https://github.com/MoiricDev">"Source code"</a></p>
+            </details>
+        </div>
+        <noscript>
+            <dl class="skills">
+                {MoiricRepo::ALL.into_iter().map(|repo| view! {
+                    <dt><a href=repo.repo_url()>{repo.name()}</a></dt>
+                    <dd>{repo.story()}</dd>
+                }).collect_view()}
+            </dl>
+        </noscript>
+    }
+}
+
+#[component]
+fn SiteMap() -> impl IntoView {
+    let actions = [
+        ("visit", "Visit the site"),
+        ("crowd", "Send a crowd"),
+        ("snoop", "Try to break in"),
+        ("drift", "Mess with a setting"),
+        ("bad", "Ship a bad update"),
+        ("plug", "Unplug the recorder"),
+    ];
+    view! {
+        <section class="story" id="this-site">
+            <div class="wrap">
+                <h2>"You're standing on my work"</h2>
+                <p class="lead">
+                    "This site runs on a server I set up, and some of the tools looking after it are ones I wrote. "
+                    <span class="needs-js">"Press a button and see what happens inside, or click any part to ask what it does."</span>
+                </p>
+                <div class="needs-js">
+                    <canvas id="map" role="img" aria-label="A diagram of the server behind this site. Every part is described under The technical version."></canvas>
+                    <p class="tell" id="map-news" role="status">"All quiet. Give it something to do."</p>
+                    <div class="btns" id="map-actions">
+                        {actions.into_iter().enumerate().map(|(i, (act, label))| view! {
+                            <button type="button" class=if i == 0 { "btn" } else { "btn alt" } data-act=act id=(act == "plug").then_some("btn-plug")>{label}</button>
+                        }).collect_view()}
+                    </div>
+                    <p class="note">"This is an animation of how the server is set up, not a live feed from it."</p>
+                </div>
+                <details>
+                    <summary>"The technical version"</summary>
+                    <dl class="skills">
+                        {Part::ALL.into_iter().map(|p| view! {
+                            <dt>{p.label()}</dt>
+                            <dd><Prose text=p.explain() /></dd>
+                        }).collect_view()}
+                    </dl>
+                </details>
             </div>
         </section>
     }
 }
 
 #[component]
-fn MoiricView(st: SimState) -> impl IntoView {
-    let first = MoiricRepo::HexCore;
+fn Heading() -> impl IntoView {
+    let fields: [(&str, &[&str], &str); 4] = [
+        (
+            "Platform",
+            &[
+                "Changed settings on 3,000+ servers in careful stages",
+                "Automated setup with SaltStack and Python",
+            ],
+            "Tools that let other engineers ship safely without having to ask me first.",
+        ),
+        (
+            "Infrastructure",
+            &[
+                "AWS certified Solutions Architect Associate",
+                "Built Nomos, which puts servers right when something changes",
+                "Set up the server this site runs on",
+            ],
+            "Bigger systems, designed so that one bad night stays small.",
+        ),
+        (
+            "Observability",
+            &[
+                "Added 14 storage and 2 search machines to a large Splunk system",
+                "Checked 25,234 automation events for failures nobody had noticed",
+            ],
+            "Finding the quiet problems before a person has to.",
+        ),
+        (
+            "AI engineering",
+            &[
+                "Built HexCore, which makes an AI assistant prove its fix works",
+                "Built Milieu, where a person approves what an AI wants to do",
+                "Review AI-written code for mistakes",
+            ],
+            "Running AI systems the way I run servers: watched, tested and easy to undo.",
+        ),
+    ];
+    view! {
+        <section class="map" id="heading">
+            <div class="wrap">
+                <h2>"Where I've been, and where I'm heading"</h2>
+                <div class="needs-js" id="sky">
+                    {fields.iter().enumerate().map(|(i, (name, ..))| view! {
+                        <button type="button" data-planet=i aria-pressed="false">
+                            <span inner_html=art::field_planet(i)></span>
+                            {*name}
+                        </button>
+                    }).collect_view()}
+                    <div id="ship" aria-hidden="true" inner_html=art::ship()></div>
+                </div>
+                <div id="skies" aria-live="polite">
+                    {fields.into_iter().map(|(name, done, next)| view! {
+                        <div class="field" data-panel=name>
+                            <div>
+                                <h3>{name}": already done"</h3>
+                                <ul>{done.iter().map(|t| view! { <li><Prose text=t /></li> }).collect_view()}</ul>
+                            </div>
+                            <div>
+                                <h3>"Heading for"</h3>
+                                <p>{next}</p>
+                            </div>
+                        </div>
+                    }).collect_view()}
+                </div>
+            </div>
+        </section>
+    }
+}
+
+#[component]
+fn MoiricView() -> impl IntoView {
     view! {
         <main>
             <header class="mhead">
                 <div class="wrap">
                     <h1>"Side projects"</h1>
-                    <p class="lead">"Six open-source tools I build in Rust under the name MoiricDev, in a stable orbit around my day job. Pick one to see what it does, then press the buttons to try the idea."</p>
+                    <p class="lead">"Six open-source tools I build in Rust under the name MoiricDev, in a stable orbit around my day job. Pick one, then play with it."</p>
                 </div>
             </header>
-            <div class="mgrid wrap">
-                <div class="rail" role="group" aria-label="Projects" id="mrail">
-                    {MoiricRepo::ALL.into_iter().enumerate().map(|(i, repo)| view! {
-                        <button type="button" class="rb" data-m=repo.slug() aria-pressed=if repo == first { "true" } else { "false" }>
-                            <span style="display:contents" inner_html=art::planet(i)></span>
-                            <span>{repo.name()}</span>
-                            <small>{repo.layer_label()}</small>
-                        </button>
-                    }).collect_view()}
-                </div>
-                <section class="stage" aria-label="Selected project">
-                    <h2 id="mt">{first.name()}</h2>
-                    <p id="mplain">{first.plain_summary()}</p>
-                    <p class="mstatus"><span id="mstat">{first.status_label()}</span>". "<a id="mu" href=first.repo_url()>"Source code"</a></p>
-                    <div id="mount-moiric"><RenderSpec spec=specs::repo_spec(&st) width=640.0 /></div>
-                    <div class="btns" id="ctl"></div>
-                    <div class="log needs-js">
-                        <h3>"What just happened"</h3>
-                        <div id="led" role="log" tabindex="0" aria-label="What just happened"></div>
-                    </div>
-                    <details>
-                        <summary>"The technical version"</summary>
-                        <p id="md"></p>
-                        <p id="mi"></p>
-                        <p><button type="button" class="btn alt needs-js" id="btn-inspect-ir">"Show the data behind this diagram"</button></p>
-                    </details>
-                </section>
-            </div>
+            <section class="play" id="projects" aria-label="Projects">
+                <div class="wrap"><Playground /></div>
+            </section>
         </main>
-        <dialog id="ir-dialog" aria-labelledby="ir-dlg-title">
-            <div class="dlg-head">
-                <strong id="ir-dlg-title">"Diagram data"</strong>
-                <button type="button" class="btn" id="ir-dlg-close">"Close"</button>
-            </div>
-            <pre class="dlg-pre" id="ir-dlg-json"></pre>
-        </dialog>
     }
 }

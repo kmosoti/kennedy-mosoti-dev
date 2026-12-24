@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Optimized Rust/WASM client driving the terminal, kinetic animations, and two-tier IR renderer"
+description = "Optimized Rust/WASM client driving the terminal, animations, and interactive demos"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
@@ -14,9 +14,7 @@ crate-type = ["cdylib", "rlib"]
 workspace = true
 
 [dependencies]
-graph-ir.workspace = true
 js-sys.workspace = true
-layout-core.workspace = true
 serde_json.workspace = true
 sim-kernel.workspace = true
 wasm-bindgen.workspace = true
@@ -27,26 +25,34 @@ web-sys = { workspace = true, features = [
     "CssStyleDeclaration",
     "Document",
     "DomRect",
-    "DomStringMap",
     "DomTokenList",
     "Element",
     "Event",
     "EventTarget",
+    "FocusEvent",
+    "FocusOptions",
     "Headers",
     "HtmlCanvasElement",
-    "HtmlDialogElement",
     "HtmlElement",
     "HtmlInputElement",
     "KeyboardEvent",
     "Location",
     "MediaQueryList",
+    "MouseEvent",
+    "Node",
     "NodeList",
+    "Path2d",
     "Performance",
+    "PointerEvent",
     "Request",
     "RequestInit",
     "RequestMode",
     "Response",
     "Storage",
     "SubmitEvent",
+    "TextMetrics",
+    "Touch",
+    "TouchEvent",
+    "TouchList",
     "Window",
 ] }

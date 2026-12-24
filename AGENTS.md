@@ -10,7 +10,7 @@ Dependency direction points strictly inward (`runtime` -> `adapters` -> `ports` 
 
 - **Inner Core (`#![no_std]` + `alloc`):** `crates/graph-ir`, `crates/layout-core`, `crates/sim-kernel`. Zero I/O, zero clocks, zero randomness, zero UI/web crates.
 - **Ports (`#![no_std]` + `alloc`):** `crates/web-ports`. Typed traits and wire models for `CharacterBrain`, `RepoCatalog`, and `UserTraceEvent`.
-- **Adapters:** `adapters/brain-fake` (offline grounded responder), `adapters/web-ui` (Leptos `0.8.23` SSR markup and CSS), `adapters/web-wasm` (Rust/WASM client driving the terminal, animations, Tier 1 DOM reflow, Tier 2 SVG layout, and `/api/trace` emission).
+- **Adapters:** `adapters/brain-fake` (offline grounded responder), `adapters/web-ui` (Leptos `0.8.23` SSR markup and CSS), `adapters/web-wasm` (Rust/WASM client driving the terminal, canvas scenes, project cards, and `/api/trace` emission).
 - **Runtime / Gates / Infra:** `crates/web-server` (Axum `0.8`, HMAC-signed `/resume`, UDS Spindle client, `zstd`/`gzip`), `xtask` (`build-wasm`, `verify`, `sign-resume`), `deploy/`, and `nix/`.
 
 ## Hard Rules

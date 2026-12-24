@@ -1,13 +1,22 @@
 #![forbid(unsafe_code)]
 
-mod dom_render;
-mod kennedy_anim;
-mod moiric_console;
+mod cards;
+mod demos;
+mod diagram;
+mod fleet;
+mod oncall;
+mod pen;
+mod planet;
+mod playground;
+mod site_map;
+mod skills;
+mod stage;
 mod terminal;
 mod trace;
 
+use sim_kernel::SiteView;
 use sim_kernel::rollout::RolloutMode;
-use sim_kernel::{CoreInput, EffectCommand, SimState, SiteView, step};
+use stage::Stage;
 use std::cell::RefCell;
 use std::rc::Rc;
 use wasm_bindgen::JsCast;
@@ -20,7 +29,7 @@ const THEME_KEY: &str = "theme";
 pub struct RuntimeCtx {
     pub win: Window,
     pub doc: Document,
-    pub state: SimState,
+    pub site: SiteView,
     pub trace_id: String,
     pub reduced_motion: bool,
     pub last_ts_ms: f64,
@@ -28,16 +37,9 @@ pub struct RuntimeCtx {
     pub rollout_start_ms: Option<f64>,
     pub last_rollout_sig: String,
     pub last_rollout_message: &'static str,
-    pub last_pipe_html: String,
-    pub last_moiric_sig: String,
-    pub moiric_packets: Vec<dom_render::PacketRef>,
 }
 
 impl RuntimeCtx {
-    pub fn dispatch(&mut self, input: CoreInput) -> Vec<EffectCommand> {
-        step(&mut self.state, input)
-    }
-
     pub fn is_light(&self) -> bool {
         match self
             .doc
@@ -79,7 +81,7 @@ impl RuntimeCtx {
         trace::emit(
             &self.win,
             &self.trace_id,
-            trace::trace_site(self.state.site == SiteView::Moiric),
+            trace::trace_site(self.site == SiteView::Moiric),
             TraceKind::ThemeToggle {
                 theme: trace::theme_mode(next == "light"),
             },
@@ -118,15 +120,10 @@ pub fn start() {
 
     let reduced_motion = media_matches(&win, "(prefers-reduced-motion: reduce)");
 
-    let state = SimState {
-        site,
-        ..SimState::default()
-    };
-
     let ctx = Rc::new(RefCell::new(RuntimeCtx {
         win: win.clone(),
         doc: doc.clone(),
-        state,
+        site,
         trace_id: trace::new_trace_id(),
         reduced_motion,
         last_ts_ms: 0.0,
@@ -134,9 +131,6 @@ pub fn start() {
         rollout_start_ms: None,
         last_rollout_sig: String::new(),
         last_rollout_message: "",
-        last_pipe_html: String::new(),
-        last_moiric_sig: String::new(),
-        moiric_packets: Vec::new(),
     }));
 
     restore_theme(&ctx.borrow());
@@ -150,7 +144,7 @@ pub fn start() {
         trace::emit(
             &c.win,
             &c.trace_id,
-            trace::trace_site(c.state.site == SiteView::Moiric),
+            trace::trace_site(c.site == SiteView::Moiric),
             TraceKind::PageLoad {
                 viewport: trace::viewport_class(&c.win),
                 theme: trace::theme_mode(c.is_light()),
@@ -161,16 +155,21 @@ pub fn start() {
 
     if site == SiteView::Kennedy {
         terminal::wire(&ctx);
-        kennedy_anim::wire(&ctx);
-    } else {
-        moiric_console::wire(&ctx);
+        fleet::wire(&ctx);
     }
+    let mut stage = Stage::new(win.clone(), doc.clone(), reduced_motion);
+    planet::wire(&mut stage, &doc, reduced_motion);
+    oncall::wire(&mut stage, &doc);
+    playground::wire(&mut stage, &ctx, &win, &doc);
+    site_map::wire(&mut stage, &doc);
+    skills::wire(&mut stage, &doc);
+    cards::wire(&win, &doc);
 
     if let Some(shell) = el_by_id(&doc, "shell") {
         let _ = shell.class_list().add_1("js");
     }
 
-    start_raf(ctx);
+    start_raf(ctx, stage);
 }
 
 /// Runs `action` with the runtime context whenever the element is clicked.
@@ -237,7 +236,7 @@ fn wire_nav_links(ctx: &Rc<RefCell<RuntimeCtx>>) {
             trace::emit(
                 &c.win,
                 &c.trace_id,
-                trace::trace_site(c.state.site == SiteView::Moiric),
+                trace::trace_site(c.site == SiteView::Moiric),
                 TraceKind::NavClick {
                     target: target.clone(),
                 },
@@ -250,48 +249,29 @@ fn wire_nav_links(ctx: &Rc<RefCell<RuntimeCtx>>) {
 
 type RafSlot = Rc<RefCell<Option<Closure<dyn FnMut(f64)>>>>;
 
-fn start_raf(ctx: Rc<RefCell<RuntimeCtx>>) {
+fn start_raf(ctx: Rc<RefCell<RuntimeCtx>>, mut stage: Stage) {
     let slot: RafSlot = Rc::new(RefCell::new(None));
     let slot_clone = Rc::clone(&slot);
-    let ctx_tick = Rc::clone(&ctx);
+    let win = ctx.borrow().win.clone();
+    let win_tick = win.clone();
 
     *slot.borrow_mut() = Some(Closure::new(move |ts_ms: f64| {
-        {
-            let mut c = ctx_tick.borrow_mut();
-            let dt_ms = if c.last_ts_ms > 0.0 {
-                (ts_ms - c.last_ts_ms).clamp(0.0, 80.0) as u32
-            } else {
-                16
-            };
+        let (light, dt) = {
+            let mut c = ctx.borrow_mut();
+            // A tab coming back from the background shouldn't jump ahead.
+            let dt = ((ts_ms - c.last_ts_ms) / 1000.0).clamp(0.0, 0.05);
             c.last_ts_ms = ts_ms;
-            let now_ms = ts_ms.max(0.0) as u64;
-            // The pipe demo only makes sense if it fills, so it always advances.
-            let hold = c.reduced_motion && c.state.site == SiteView::Moiric;
-            let eff_dt = if hold { 0 } else { dt_ms };
-            let eff_t = if c.reduced_motion {
-                12.0
-            } else {
-                ts_ms / 1000.0
-            };
-
-            let fx = c.dispatch(CoreInput::Tick {
-                dt_ms: eff_dt,
-                now_ms,
-            });
-
-            match c.state.site {
-                SiteView::Kennedy => kennedy_anim::frame(&mut c, ts_ms),
-                SiteView::Moiric => moiric_console::frame(&mut c, eff_t, &fx),
+            if c.site == SiteView::Kennedy {
+                fleet::frame(&mut c, ts_ms);
             }
-        }
-
-        let win = ctx_tick.borrow().win.clone();
+            (c.is_light(), dt)
+        };
+        stage.frame(light, dt, ts_ms / 1000.0);
         if let Some(cb) = slot_clone.borrow().as_ref() {
-            let _ = win.request_animation_frame(cb.as_ref().unchecked_ref());
+            let _ = win_tick.request_animation_frame(cb.as_ref().unchecked_ref());
         }
     }));
 
-    let win = ctx.borrow().win.clone();
     if let Some(cb) = slot.borrow().as_ref() {
         let _ = win.request_animation_frame(cb.as_ref().unchecked_ref());
     }

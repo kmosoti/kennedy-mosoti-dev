@@ -1,23 +1,13 @@
-use crate::dom_render::render_tier1_html;
+//! The 3,000-server rollout demo.
+
 use crate::{RuntimeCtx, el_by_id, on_click};
 use sim_kernel::rollout::{FLEET, RolloutFrame, RolloutMode, ServerState, rollout_frame};
-use sim_kernel::{CoreInput, specs};
 use std::cell::RefCell;
 use std::rc::Rc;
 use wasm_bindgen::JsCast;
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement};
 
 pub fn wire(ctx: &Rc<RefCell<RuntimeCtx>>) {
-    on_click(ctx, "btn-drain", |c| {
-        c.dispatch(CoreInput::ToggleDrain);
-        if let Some(b) = el_by_id(&c.doc, "btn-drain") {
-            b.set_text_content(Some(if c.state.drain {
-                "Stop reading the messages"
-            } else {
-                "Start reading the messages"
-            }));
-        }
-    });
     on_click(ctx, "btn-staged", |c| restart(c, RolloutMode::Staged));
     on_click(ctx, "btn-at-once", |c| restart(c, RolloutMode::AllAtOnce));
 }
@@ -28,19 +18,6 @@ fn restart(ctx: &mut RuntimeCtx, mode: RolloutMode) {
 }
 
 pub fn frame(ctx: &mut RuntimeCtx, ts_ms: f64) {
-    draw_rollout(ctx, ts_ms);
-
-    let spec = specs::pipe_spec(&ctx.state);
-    let html = render_tier1_html(&spec);
-    if html != ctx.last_pipe_html {
-        if let Some(mount) = el_by_id(&ctx.doc, "mount-pipe") {
-            mount.set_inner_html(&html);
-        }
-        ctx.last_pipe_html = html;
-    }
-}
-
-fn draw_rollout(ctx: &mut RuntimeCtx, ts_ms: f64) {
     let Some(canvas) =
         el_by_id(&ctx.doc, "fleet").and_then(|el| el.dyn_into::<HtmlCanvasElement>().ok())
     else {
