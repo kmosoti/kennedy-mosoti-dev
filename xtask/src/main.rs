@@ -148,6 +148,18 @@ fn write_precompressed(path: &Path, bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
+/// WebAssembly features that every current browser supports. `--all-features`
+/// lets newer `wasm-opt` releases emit encodings that browsers reject.
+const WASM_FEATURES: [&str; 7] = [
+    "--mvp-features",
+    "--enable-mutable-globals",
+    "--enable-sign-ext",
+    "--enable-nontrapping-float-to-int",
+    "--enable-bulk-memory",
+    "--enable-reference-types",
+    "--enable-multivalue",
+];
+
 fn cmd_build_wasm() -> ExitCode {
     let root = workspace_root();
     let target_dir = env::var("CARGO_TARGET_DIR")
@@ -210,7 +222,9 @@ fn cmd_build_wasm() -> ExitCode {
     ) {
         let opt_out = pkg_dir.join("web_wasm_bg.wasm.opt");
         let ok = Command::new(&opt_bin)
-            .args(["-Oz", "--all-features", "-o"])
+            .arg("-Oz")
+            .args(WASM_FEATURES)
+            .arg("-o")
             .arg(&opt_out)
             .arg(&bg_wasm)
             .status();

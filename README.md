@@ -34,10 +34,18 @@ cargo run -p web-server
 
 ## Deploying
 
-Keep real host modules under gitignored `nix/hosts/local/<host>.nix`, then run:
+Nix builds the whole host, including the WASM bundle, and Nomos switches to it. Keep real host modules in gitignored `nix/hosts/local/<host>.nix`; reading the flake as `path:.` picks them up. `path:.` copies the whole folder into the Nix store, so point `CARGO_TARGET_DIR` outside the repo or delete `target/` first.
 
 ```sh
-sh deploy/deploy-edge.sh <host> --url https://kennedy.mosoti.dev
+# Optional: the Caddyfile check and the full VM test
+nix build "path:.#checks.x86_64-linux.caddy-validate" "path:.#checks.x86_64-linux.vm-edge-e2e" --no-link
+
+nix build "path:.#nixosConfigurations.<host>.config.system.build.toplevel"
+nix copy --no-check-sigs --substitute-on-destination \
+  --to "ssh://dev@<host>?compress=true&remote-program=/run/wrappers/bin/sudo%20/run/current-system/sw/bin/nix-store" ./result
+ssh dev@<host> sudo nomos-cell nix-switch --toplevel "$(readlink -f result)"
 ```
 
-The script builds `dist/static`, verifies `manifest.json` and `.zst`/`.gz` companions, runs Nix `caddy-validate` and `vm-edge-e2e`, switches via `nomos-cell nix-switch`, checks `nomos-cell trace` (`0 variance`) and live HTTP/bot/404 routes, and rolls back automatically on failure. Pass `--skip-vm` to skip the VM check or `--offload` to run `nomos-ctl` pre-flight planning.
+Two minutes after a switch, Nomos asks Caddy for the site's health on a loopback-only port. If that fails, it switches back to the previous generation. It does this once per boot: after an undo, reboot the host (or remove `/run/nomos-deadman-attempted`) before deploying again, or the next switch has no safety net.
+
+To build against local checkouts, add `--override-input nomos path:<dir>` and `--override-input fabrico11y path:<dir>`.

@@ -22,6 +22,13 @@ let
       src = fetchRustTarball "rust-std" "27c6ff8ce7d6a968dc98c74e0c214a92a1e7b61d7c2b027189040bc649a4bdc1";
       subdir = "rust-std-x86_64-unknown-linux-gnu";
     }
+    {
+      src = pkgs.fetchurl {
+        url = "https://static.rust-lang.org/dist/rust-std-${rustVersion}-wasm32-unknown-unknown.tar.xz";
+        sha256 = "8021de8ffd8f11cd1f745fc9ea3cb3f48f6f4de453684aea7fd6e6d75c37a1f1";
+      };
+      subdir = "rust-std-wasm32-unknown-unknown";
+    }
   ];
 
   rustToolchain = pkgs.stdenv.mkDerivation {
@@ -50,11 +57,25 @@ in
   mosoti-web = pkgs.stdenv.mkDerivation {
     pname = "mosoti-web";
     version = cargoMeta.workspace.package.version;
-    src = ../..;
+    # A `path:` flake also carries untracked files. Leave build output and
+    # private host configs out of the package.
+    src = pkgs.lib.fileset.toSource {
+      root = ../..;
+      fileset = pkgs.lib.fileset.unions [
+        ../../Cargo.toml
+        ../../Cargo.lock
+        ../../adapters
+        ../../crates
+        ../../xtask
+      ];
+    };
 
     nativeBuildInputs = [
       rustToolchain
       pkgs.pkg-config
+      # Must match the `wasm-bindgen` version pinned in Cargo.toml.
+      pkgs.wasm-bindgen-cli_0_2_130
+      pkgs.binaryen
     ];
 
     buildInputs = [
@@ -73,6 +94,7 @@ in
 
     buildPhase = ''
       cargo build --release --frozen --offline -p web-server --bin web-server
+      CARGO_NET_OFFLINE=true cargo run --release --frozen --offline -p xtask -- build-wasm
     '';
 
     installPhase = ''
