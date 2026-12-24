@@ -31,3 +31,13 @@ To build the optimized WASM bundle and run locally:
 cargo run -p xtask -- build-wasm
 cargo run -p web-server
 ```
+
+## Deploying
+
+Keep real host modules under gitignored `nix/hosts/local/<host>.nix`, then run:
+
+```sh
+sh deploy/deploy-edge.sh <host> --url https://kennedy.mosoti.dev
+```
+
+The script builds `dist/static`, verifies `manifest.json` and `.zst`/`.gz` companions, runs Nix `caddy-validate` and `vm-edge-e2e`, switches via `nomos-cell nix-switch`, checks `nomos-cell trace` (`0 variance`) and live HTTP/bot/404 routes, and rolls back automatically on failure. Pass `--skip-vm` to skip the VM check or `--offload` to run `nomos-ctl` pre-flight planning.

@@ -10,7 +10,7 @@ pub const TUBE_SLOTS: usize = 14;
 /// Messages the job needs to send before it can finish.
 pub const MESSAGES_NEEDED: usize = 34;
 
-pub const OPENING: &str = "An app keeps timing out. The job behind it hung for an hour, so it was killed. It has been started again, and it's stuck again. Everyone says it's just slow. Is it?";
+pub const OPENING: &str = "An app keeps timing out. The job behind it hung for more than 90 minutes, so it was killed. It has been started again, and it's stuck again. Everyone says it's just slow. Is it?";
 pub const REPLAY: &str = "Same night, same app, still timing out. This time you know something.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -132,7 +132,7 @@ impl Case {
         self.used |= m.bit();
         Some(match m {
             Move::CheckJob => {
-                "It says \"running\", and it has said that for an hour. A normal run takes six minutes."
+                "It says \"running\", and it has said that for more than 90 minutes. A normal run takes six minutes."
             }
             Move::CheckLoad => {
                 "It's 0% busy. So it isn't slow. It isn't doing anything at all. It's waiting for something."

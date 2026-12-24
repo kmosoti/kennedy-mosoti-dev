@@ -142,7 +142,7 @@ fn Hero() -> impl IntoView {
                     <h1>"Kennedy Mosoti"</h1>
                     <p class="role">"Platform & Observability Systems Engineer"</p>
                     <p class="lead">
-                        "I keep thousands of Linux servers updated and healthy, and work out what went wrong when something breaks. I work at NETbuilder in Plano, Texas."
+                        "I'm a platform and observability engineer at NETbuilder in Plano, Texas. I build automation and monitoring software for large Linux environments: safe rollouts, log pipelines, and tracking down failures across systems. Outside work, I build open-source systems tools in Rust."
                     </p>
                     <ul class="links">
                         <li><a href="#contact">"Get in touch"</a></li>
@@ -180,7 +180,7 @@ fn Terminal() -> impl IntoView {
             <div class="term-top"><span>"kennedy@mosoti.dev:~"</span><span>"mood: optimistic"</span></div>
             <div class="term-log" id="term-log" role="log" tabindex="0" aria-label="Answers">
                 <div class="tline cmd">"$ whoami"</div>
-                <div class="tline">"Kennedy Mosoti. I keep servers running."</div>
+                <div class="tline">"Kennedy Mosoti. Platform and observability engineer. I build automation and monitoring software for Linux systems, and Rust tools on the side."</div>
                 <div class="tline needs-js">"Welcome aboard. Pick a question or type your own. The answers are prewritten, so if one is missing, email me."</div>
             </div>
             <div class="term-chips needs-js">
