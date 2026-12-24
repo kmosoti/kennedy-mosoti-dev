@@ -4,3 +4,4 @@
 .env
 .env.*
 /nix/hosts/local/
+/result

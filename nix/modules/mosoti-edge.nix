@@ -9,6 +9,10 @@ let
     else
       ":80";
 
+  # Loopback only. Nomos probes it after each switch, so a healthy answer means
+  # that Caddy and the site behind it are both up.
+  healthAddr = "http://127.0.0.1:8081";
+
   spindleConfigFile = pkgs.writeText "spindle.toml" ''
     version = 1
     socket = "/run/spindle/spindle.sock"
@@ -50,6 +54,16 @@ let
     			write 30s
     			idle 2m
     		}
+    	}
+    }
+
+    ${healthAddr} {
+    	bind 127.0.0.1
+    	handle /healthz {
+    		reverse_proxy unix//run/mosoti-web/server.sock
+    	}
+    	handle {
+    		respond 404
     	}
     }
 
@@ -549,8 +563,7 @@ in
     services.nomos.deadmanRollback = {
       enable = true;
       graceSeconds = 120;
-      healthUrl = "http://localhost/healthz";
-      unixSocket = "/run/mosoti-web/server.sock";
+      healthUrl = "${healthAddr}/healthz";
       probePeerIpv6 = cfg.deadmanPeerIpv6;
     };
 

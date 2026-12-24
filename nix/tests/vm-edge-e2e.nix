@@ -113,6 +113,29 @@ pkgs.testers.runNixOSTest {
     assert sig not in exported, "HMAC sig leaked in Spindle export!"
     assert '"producer":"file:caddy-access"' in exported, "missing caddy-access json_log"
 
+    # Nomos undoes a switch that leaves the site running behind a dead Caddy.
+    edge.succeed("curl -fsS http://127.0.0.1:8081/healthz")
+    assert edge.succeed("curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/").strip() == "404"
+    # Start from a fresh switch: the boot-time check may already have run, and
+    # on a slow emulated VM it can run before Caddy is up.
+    edge.succeed("systemctl stop nomos-deadman-rollback.timer")
+    edge.succeed("rm -f /run/nomos-deadman-attempted && touch /run/nomos-switch-pending")
+    edge.succeed("systemctl start nomos-deadman-rollback.service")
+    edge.fail("test -e /run/nomos-switch-pending")
+    edge.fail("test -e /run/nomos-deadman-attempted")
+    edge.succeed("""
+      mkdir -p /nix/var/nix/profiles /run/prev-gen/bin
+      printf '#!/bin/sh\necho "$1" > /run/rollback-invoked\n' > /run/prev-gen/bin/switch-to-configuration
+      chmod +x /run/prev-gen/bin/switch-to-configuration
+      ln -sfn /run/prev-gen /nix/var/nix/profiles/system-1-link
+      touch /run/nomos-switch-pending
+      systemctl stop caddy.service
+    """)
+    edge.succeed("systemctl is-active mosoti-web.service")
+    edge.succeed("systemctl start nomos-deadman-rollback.service")
+    assert edge.succeed("cat /run/rollback-invoked").strip() == "switch"
+    edge.succeed("systemctl start caddy.service")
+
     # Nomos Cell trace + enforce convergence
     edge.succeed("nomos-cell enforce --canon ${edgeCanon}/canon.cbor --bundle ${edgeCanon}/bundle || true")
     trace_out = edge.succeed("nomos-cell trace --canon ${edgeCanon}/canon.cbor || true")

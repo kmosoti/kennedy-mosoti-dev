@@ -29,6 +29,37 @@
         hash = "sha256-Vup9N2cWtd3pznLRdFpzOnwHZ8QvbyKRfYl7t2b8EnM=";
       };
       nomosCellPkg = nomos.packages.${system}.nomos-cell;
+
+      mkHost = hostModule: nixpkgs.lib.nixosSystem {
+        inherit system;
+        modules = [
+          nomos.nixosModules.nomos-cell
+          nomos.nixosModules.deadman-rollback
+          self.nixosModules.mosoti-edge
+          hostModule
+          {
+            services.mosotiEdge = {
+              package = mosotiPkg;
+              caddyPackage = caddyEdge;
+              nomosCellPackage = nomosCellPkg;
+              canonPackage = edgeCanon;
+              spindlePackage = spindlePkg;
+            };
+          }
+        ];
+      };
+
+      # Real hosts are gitignored, so they only exist when the flake is read
+      # as `path:.`. Each <name>.nix becomes nixosConfigurations.<name>.
+      localDir = ./nix/hosts/local;
+      localHosts = nixpkgs.lib.optionalAttrs (builtins.pathExists localDir)
+        (nixpkgs.lib.mapAttrs'
+          (file: _: nixpkgs.lib.nameValuePair
+            (nixpkgs.lib.removeSuffix ".nix" file)
+            (mkHost (localDir + "/${file}")))
+          (nixpkgs.lib.filterAttrs
+            (file: type: type == "regular" && nixpkgs.lib.hasSuffix ".nix" file)
+            (builtins.readDir localDir)));
     in
     {
       packages.${system} = {
@@ -41,24 +72,9 @@
 
       nixosModules.mosoti-edge = import ./nix/modules/mosoti-edge.nix;
 
-      nixosConfigurations.edge-example = nixpkgs.lib.nixosSystem {
-        inherit system;
-        modules = [
-          nomos.nixosModules.nomos-cell
-          nomos.nixosModules.deadman-rollback
-          self.nixosModules.mosoti-edge
-          ./nix/hosts/edge-example.nix
-          {
-            services.mosotiEdge = {
-              package = mosotiPkg;
-              caddyPackage = caddyEdge;
-              nomosCellPackage = nomosCellPkg;
-              canonPackage = edgeCanon;
-              spindlePackage = spindlePkg;
-            };
-          }
-        ];
-      };
+      nixosConfigurations = {
+        edge-example = mkHost ./nix/hosts/edge-example.nix;
+      } // localHosts;
 
       checks.${system} = {
         caddy-validate = pkgs.runCommand "caddy-validate" {
