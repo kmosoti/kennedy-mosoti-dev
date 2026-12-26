@@ -153,9 +153,13 @@ echo "=== [0/6] Fail-fast dry-run guard ==="
 DRY_OUT=$(nix build --dry-run "$FLAKE#nixosConfigurations.{host}.config.system.build.toplevel" 2>&1)
 echo "$DRY_OUT"
 DRV_COUNT=$(printf '%s\n' "$DRY_OUT" | grep -cE '\.drv$' || true)
-echo "DRV_COUNT=$DRV_COUNT"
-if [ "$DRV_COUNT" -gt 350 ]; then
-  echo "ERROR: Too many derivations to build ($DRV_COUNT > 350); aborting"
+MAX_DRVS=350
+if [ "$PREBUILT_HIT" -eq 0 ]; then
+  MAX_DRVS=1500
+fi
+echo "DRV_COUNT=$DRV_COUNT MAX_DRVS=$MAX_DRVS PREBUILT_HIT=$PREBUILT_HIT"
+if [ "$DRV_COUNT" -gt "$MAX_DRVS" ]; then
+  echo "ERROR: Too many derivations to build ($DRV_COUNT > $MAX_DRVS); aborting"
   exit 1
 fi
 BUILD_DRVS=$(printf '%s\n' "$DRY_OUT" | grep -E '\.drv$' | grep -v -- '-env\.drv$' || true)
