@@ -33,6 +33,8 @@ struct Card {
     el: HtmlElement,
     from: Option<HtmlElement>,
     pinned: bool,
+    /// The last thing pressed was a key.
+    typed: bool,
     timer: Option<i32>,
 }
 
@@ -146,6 +148,7 @@ pub fn wire(win: &Window, doc: &Document) {
         el: el.clone(),
         from: None,
         pinned: false,
+        typed: false,
         timer: None,
     }));
 
@@ -183,10 +186,11 @@ pub fn wire(win: &Window, doc: &Document) {
                 return;
             }
             c.borrow_mut().show(link, true);
-            // A click with no pointer behind it came from the keyboard.
-            if e.detail() == 0
-                && let Some(first) = html(&c.borrow().doc, "card-source")
-            {
+            // Someone using the keyboard continues inside the card. A click
+            // from a key has a count of 0, except in Firefox, where Enter on a
+            // link counts as 1.
+            let by_key = e.detail() == 0 || c.borrow().typed;
+            if by_key && let Some(first) = html(&c.borrow().doc, "card-source") {
                 let _ = first.focus();
             }
         } else if !c.borrow().holds(target.as_ref()) {
@@ -194,7 +198,12 @@ pub fn wire(win: &Window, doc: &Document) {
         }
     });
     let c = Rc::clone(&card);
+    listen(doc, "pointerdown", move |_: PointerEvent| {
+        c.borrow_mut().typed = false;
+    });
+    let c = Rc::clone(&card);
     listen(doc, "keydown", move |e: KeyboardEvent| {
+        c.borrow_mut().typed = true;
         if e.key() == "Escape" && c.borrow().from.is_some() {
             let from = c.borrow().from.clone();
             c.borrow_mut().hide();
