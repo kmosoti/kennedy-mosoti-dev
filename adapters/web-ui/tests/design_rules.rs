@@ -61,13 +61,20 @@ fn stylesheet() -> Vec<Declaration> {
     all
 }
 
-/// A token's value before any media query changes it.
-fn token(name: &str) -> String {
+/// What the light theme changes. It must not outrank `:root`, or it would undo
+/// the high-contrast settings.
+const LIGHT: &str = ":root:where([data-theme='light'])";
+
+/// A token's value under one selector, before any media query changes it.
+fn token_in(selector: &str, name: &str) -> Option<String> {
     declarations(TOKENS_CSS)
         .into_iter()
-        .find(|d| d.name == name && d.scope == ["@layer tokens", ":root"])
-        .unwrap_or_else(|| panic!("{name} is a token"))
-        .value
+        .find(|d| d.name == name && d.scope == ["@layer tokens", selector])
+        .map(|d| d.value)
+}
+
+fn token(name: &str) -> String {
+    token_in(":root", name).unwrap_or_else(|| panic!("{name} is a token"))
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -86,17 +93,11 @@ struct Oklch {
 }
 
 fn color(name: &str, theme: Theme) -> Oklch {
-    let value = token(name);
-    let value = match value.strip_prefix("light-dark(") {
-        None => value.clone(),
-        Some(pair) => {
-            let (light, dark) = pair.split_once("), ").expect("one color per theme");
-            match theme {
-                Theme::Light => format!("{light})"),
-                Theme::Dark => dark.strip_suffix(')').expect("closed").to_owned(),
-            }
-        }
+    let changed = match theme {
+        Theme::Light => token_in(LIGHT, name),
+        Theme::Dark => None,
     };
+    let value = changed.unwrap_or_else(|| token(name));
     let parts = value
         .strip_prefix("oklch(")
         .and_then(|v| v.strip_suffix(')'))
@@ -174,6 +175,10 @@ fn lightness_stays_inside_the_brief() {
 
 #[test]
 fn every_color_fits_in_srgb() {
+    for d in declarations(TOKENS_CSS).iter().filter(|d| d.inside(LIGHT)) {
+        let known = d.name == "color-scheme" || COLORS.contains(&d.name.as_str());
+        assert!(known, "{} is only set in the light theme", d.name);
+    }
     for (name, theme) in COLORS.iter().flat_map(|n| THEMES.map(|t| (n, t))) {
         for part in linear_rgb(color(name, theme)) {
             assert!((-0.001..=1.001).contains(&part), "{name} is clipped");
