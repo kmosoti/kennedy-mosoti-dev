@@ -1,0 +1,212 @@
+name: Release Artifacts
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build in dry-run mode (for example: v0.1.0-alpha.1)"
+        required: true
+        type: string
+      dry_run:
+        description: "Build and verify release bundle without publishing"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-artifacts-${{ github.ref }}
+  cancel-in-progress: false
+
+# Uncached clean build on tag push or manual dry-run. Every action is pinned to
+# a full commit SHA and third-party publish actions are avoided.
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: "0"
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify reviewed-main ancestry and Cargo.toml version
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            TAG="$INPUT_TAG"
+          else
+            TAG="$REF_NAME"
+          fi
+          git fetch --no-tags https://github.com/kmosoti/kennedy-mosoti-dev.git +refs/heads/main:refs/remotes/origin/main
+          git merge-base --is-ancestor "$TARGET_SHA" refs/remotes/origin/main
+          TAG_VER="${TAG#v}"
+          if [ -z "$TAG_VER" ] || [ "$TAG_VER" = "$TAG" ]; then
+            echo "release tag '$TAG' must start with 'v'" >&2
+            exit 1
+          fi
+          WS_VER="$(awk -F '=' '
+            /^\[workspace\.package\][[:space:]]*$/ { in_ws=1; next }
+            /^\[/ { in_ws=0 }
+            in_ws && $1 ~ /^[[:space:]]*version[[:space:]]*$/ {
+              v = $2
+              sub(/#.*/, "", v)
+              gsub(/["[:space:]]/, "", v)
+              print v
+              exit
+            }
+          ' Cargo.toml)"
+          if [ -z "$WS_VER" ]; then
+            echo "could not read [workspace.package].version from Cargo.toml" >&2
+            exit 1
+          fi
+          case "$TAG_VER" in
+            "$WS_VER")
+              PRERELEASE=false
+              ;;
+            "$WS_VER"-alpha.*|"$WS_VER"-beta.*|"$WS_VER"-rc.*)
+              PRERELEASE=true
+              ;;
+            *)
+              echo "tag version '$TAG_VER' does not match Cargo.toml version '$WS_VER'" >&2
+              exit 1
+              ;;
+          esac
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "prerelease=${PRERELEASE}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Rust 1.100.0 toolchain
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: "1.100.0"
+          components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
+
+      - name: Install zstd, binaryen, and SHA-256 verified wasm-bindgen and cargo-deny
+        env:
+          WASM_BINDGEN_VERSION: "0.2.130"
+          WASM_BINDGEN_SHA256: "9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f"
+          CARGO_DENY_VERSION: "0.22.3"
+          CARGO_DENY_SHA256: "f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c"
+        run: |
+          set -euo pipefail
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends zstd binaryen
+
+          STAGE="$RUNNER_TEMP/release-tools"
+          mkdir -p "$HOME/.local/bin" "$STAGE"
+
+          curl -fsSL -o "$STAGE/wasm-bindgen.tar.gz" \
+            "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/${WASM_BINDGEN_VERSION}/wasm-bindgen-${WASM_BINDGEN_VERSION}-x86_64-unknown-linux-musl.tar.gz"
+          echo "${WASM_BINDGEN_SHA256}  $STAGE/wasm-bindgen.tar.gz" | sha256sum -c -
+          tar -xzf "$STAGE/wasm-bindgen.tar.gz" -C "$STAGE"
+          install -m 0755 "$STAGE/wasm-bindgen-${WASM_BINDGEN_VERSION}-x86_64-unknown-linux-musl/wasm-bindgen" "$HOME/.local/bin/wasm-bindgen"
+
+          curl -fsSL -o "$STAGE/cargo-deny.tar.gz" \
+            "https://github.com/EmbarkStudios/cargo-deny/releases/download/${CARGO_DENY_VERSION}/cargo-deny-${CARGO_DENY_VERSION}-x86_64-unknown-linux-musl.tar.gz"
+          echo "${CARGO_DENY_SHA256}  $STAGE/cargo-deny.tar.gz" | sha256sum -c -
+          tar -xzf "$STAGE/cargo-deny.tar.gz" -C "$STAGE"
+          install -m 0755 "$STAGE/cargo-deny-${CARGO_DENY_VERSION}-x86_64-unknown-linux-musl/cargo-deny" "$HOME/.local/bin/cargo-deny"
+
+          rm -rf "$STAGE"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Verify gates before packaging
+        run: |
+          set -euo pipefail
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo test --workspace --locked
+          cargo run --locked -p xtask -- verify --require-cargo-deny
+
+      - name: Build server and WASM bundle
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          cargo run --locked -p xtask -- build-wasm
+          cargo build --release --locked -p web-server --bin web-server
+          mkdir -p release-dist
+          cp target/release/web-server release-dist/web-server
+          tar -C dist -czf "release-dist/mosoti-web-static-${TAG}.tar.gz" .
+          (cd release-dist && sha256sum web-server "mosoti-web-static-${TAG}.tar.gz" > SHA256SUMS)
+
+      - name: Upload release bundle artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-bundle
+          path: release-dist/*
+          if-no-files-found: error
+
+  publish:
+    name: publish
+    needs: [build]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify reviewed-main ancestry
+        env:
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags https://github.com/kmosoti/kennedy-mosoti-dev.git +refs/heads/main:refs/remotes/origin/main
+          git merge-base --is-ancestor "$TARGET_SHA" refs/remotes/origin/main
+
+      - name: Download release bundle artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-bundle
+          path: release-dist
+
+      - name: Verify SHA256SUMS
+        run: |
+          set -euo pipefail
+          (cd release-dist && sha256sum -c SHA256SUMS)
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: release-dist/*
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+          PRERELEASE: ${{ needs.build.outputs.prerelease }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$PRERELEASE" = "true" ]; then
+            gh release create "$TAG" release-dist/* --repo "$REPO" --verify-tag --prerelease --generate-notes
+          else
+            gh release create "$TAG" release-dist/* --repo "$REPO" --verify-tag --generate-notes
+          fi

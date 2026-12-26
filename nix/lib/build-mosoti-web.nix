@@ -9,7 +9,7 @@ let
       inherit sha256;
     };
 
-  tarballs = [
+  hostTarballs = [
     {
       src = fetchRustTarball "rustc" "e8e8f0a79da23a7526aea34f2da59e96ea8f51e4ef5e5a3831f71f41e63a495e";
       subdir = "rustc";
@@ -22,17 +22,18 @@ let
       src = fetchRustTarball "rust-std" "27c6ff8ce7d6a968dc98c74e0c214a92a1e7b61d7c2b027189040bc649a4bdc1";
       subdir = "rust-std-x86_64-unknown-linux-gnu";
     }
-    {
-      src = pkgs.fetchurl {
-        url = "https://static.rust-lang.org/dist/rust-std-${rustVersion}-wasm32-unknown-unknown.tar.xz";
-        sha256 = "8021de8ffd8f11cd1f745fc9ea3cb3f48f6f4de453684aea7fd6e6d75c37a1f1";
-      };
-      subdir = "rust-std-wasm32-unknown-unknown";
-    }
   ];
 
-  rustToolchain = pkgs.stdenv.mkDerivation {
-    pname = "mosoti-rust-toolchain";
+  wasmStdTarball = {
+    src = pkgs.fetchurl {
+      url = "https://static.rust-lang.org/dist/rust-std-${rustVersion}-wasm32-unknown-unknown.tar.xz";
+      sha256 = "8021de8ffd8f11cd1f745fc9ea3cb3f48f6f4de453684aea7fd6e6d75c37a1f1";
+    };
+    subdir = "rust-std-wasm32-unknown-unknown";
+  };
+
+  mkToolchain = pname: list: pkgs.stdenv.mkDerivation {
+    inherit pname;
     version = rustVersion;
     dontUnpack = true;
     nativeBuildInputs = [ pkgs.autoPatchelfHook ];
@@ -41,9 +42,14 @@ let
       mkdir -p "$out"
       ${pkgs.lib.concatMapStringsSep "\n" (t: ''
         tar -xJf ${t.src} --strip-components=2 -C "$out" --wildcards '*/${t.subdir}/*'
-      '') tarballs}
+      '') list}
     '';
   };
+
+  # Host-only toolchain for spindle and edge-canon so WASM target changes do
+  # not invalidate unrelated packages.
+  rustToolchain = mkToolchain "mosoti-rust-toolchain" hostTarballs;
+  rustWasmToolchain = mkToolchain "mosoti-rust-wasm-toolchain" (hostTarballs ++ [ wasmStdTarball ]);
 
   cargoVendorDir = pkgs.rustPlatform.importCargoLock {
     lockFile = ../../Cargo.lock;
@@ -52,7 +58,7 @@ let
   cargoMeta = builtins.fromTOML (builtins.readFile ../../Cargo.toml);
 in
 {
-  inherit rustToolchain;
+  inherit rustToolchain rustWasmToolchain cargoVendorDir;
 
   mosoti-web = pkgs.stdenv.mkDerivation {
     pname = "mosoti-web";
@@ -71,7 +77,7 @@ in
     };
 
     nativeBuildInputs = [
-      rustToolchain
+      rustWasmToolchain
       pkgs.pkg-config
       # Must match the `wasm-bindgen` version pinned in Cargo.toml.
       pkgs.wasm-bindgen-cli_0_2_130
@@ -89,7 +95,7 @@ in
       sed 's|directory = "cargo-vendor-dir"|directory = "${cargoVendorDir}"|g' \
         "${cargoVendorDir}/.cargo/config.toml" > "$CARGO_HOME/config.toml"
       export CC="${pkgs.stdenv.cc}/bin/cc"
-      export RUSTC="${rustToolchain}/bin/rustc"
+      export RUSTC="${rustWasmToolchain}/bin/rustc"
     '';
 
     buildPhase = ''

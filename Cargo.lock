@@ -2283,6 +2283,7 @@ version = "0.1.0"
 dependencies = [
  "flate2",
  "hmac",
+ "serde_json",
  "sha2",
  "zstd",
 ]

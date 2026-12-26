@@ -1,0 +1,67 @@
+{
+  "nodes": {
+    "fabrico11y": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795403011,
+        "narHash": "sha256-FcTcxxKvjPKkPfsFSooOIxhIe6fDC22n9QH6yYb/QmM=",
+        "owner": "MoiricDev",
+        "repo": "FabricO11y",
+        "rev": "5b3638fc79168068ef7e25f23e8321a0e079da64",
+        "type": "github"
+      },
+      "original": {
+        "owner": "MoiricDev",
+        "repo": "FabricO11y",
+        "type": "github"
+      }
+    },
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1797089183,
+        "narHash": "sha256-8pBgmprtVWV3hA7J31K7NwHl9W8G9B27mjrBEAHa/yM=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "ff8c1669a92f2e940794464130164ea73ed8c9a6",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-26.11",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nomos": {
+      "inputs": {
+        "nixpkgs": "nixpkgs"
+      },
+      "locked": {
+        "lastModified": 1798219723,
+        "narHash": "sha256-x2Ae+7ot+eX3DAEkRY50Z0++DRgxfbNAnMnvqGuA3pA=",
+        "owner": "MoiricDev",
+        "repo": "Nomos",
+        "rev": "072bccb945ca5caaff27d25e425366a096a38daa",
+        "type": "github"
+      },
+      "original": {
+        "owner": "MoiricDev",
+        "ref": "develop",
+        "repo": "Nomos",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "fabrico11y": "fabrico11y",
+        "nixpkgs": [
+          "nomos",
+          "nixpkgs"
+        ],
+        "nomos": "nomos"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}

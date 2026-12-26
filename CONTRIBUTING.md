@@ -16,14 +16,18 @@ Run all gates before opening or updating a pull request:
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
-cargo check -p site-app --no-default-features --features csr --target wasm32-unknown-unknown
+cargo check -p web-wasm --target wasm32-unknown-unknown --locked
+cargo run --locked -p xtask -- verify --require-cargo-deny
+zizmor .github/workflows
+actionlint
 ```
 
 ## Workflow (Single-Branch `main` + Stacked `jj`)
 
 1. Work from a clean Jujutsu (`jj`) stack rooted at `main` using descriptive bookmarks (`stack/<topic>/01-...`).
 2. Keep commits small, linear, and focused (one logical layer per commit; avoid squashing away `jj` Change-IDs).
-3. Ensure all automated tests — including broken internal link checks, Markdown/RSS parse checks, WCAG contrast checks, WASM budget checks, and privacy/NDA regex guards — pass before review by `@kmosoti`.
+3. Automated/agent branches push over SSH and open PRs as `@kennmosoti-maker` (switching `gh` auth back to `@kmosoti` on exit) so `@kmosoti` reviews and rebase-merges in a single `.github/workflows/workspace-checks.yml` run. Release artifacts build uncached from `.github/workflows/release-artifacts.yml`.
+4. Ensure all automated tests — including design-token rules, contrast checks, cookie-theme SSR checks, workflow pin/security lints, `cargo-deny`, and privacy guards — pass before review by `@kmosoti`.
 
 ## License
 

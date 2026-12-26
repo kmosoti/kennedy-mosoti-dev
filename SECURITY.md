@@ -12,7 +12,7 @@
 
 ## Release & Runtime Hardening Controls (`v0.1.1-alpha.1+`)
 
-- **Release ancestry & version binding (`.github/workflows/release.yml`):** Both `build` and `publish` jobs run full-history checkout (`fetch-depth: 0`), fetch protected `origin/main`, require `git merge-base --is-ancestor "${GITHUB_SHA}" refs/remotes/origin/main`, verify `${GITHUB_REF_NAME#v}` matches `[workspace.package] version` in `Cargo.toml`, pin every action to a 40-hex commit SHA, and verify `SHA256SUMS` + `RELEASE-EVIDENCE.json` binding prior to provenance attestation and release creation.
+- **Release ancestry & version binding (`.github/workflows/release-artifacts.yml`):** Both `build` and `publish` jobs run full-history checkout (`fetch-depth: 0`, `persist-credentials: false`), fetch protected `origin/main`, require `git merge-base --is-ancestor "$TARGET_SHA" refs/remotes/origin/main`, verify `${TAG#v}` matches `[workspace.package] version` in `Cargo.toml` (or its `-alpha.N` / `-beta.N` / `-rc.N` pre-release channel), pin every action to a 40-hex commit SHA, run `cargo-deny` as a hard gate, and verify `SHA256SUMS` prior to provenance attestation and release creation via `gh release create`.
 - **Dynamic wiki search bounds (`/wiki`, `/wiki/search`):** Raw query strings (`<= 256` bytes) and decoded `q` parameters (`<= 128` bytes, `<= 16` terms, valid UTF-8) are validated on the stack before heap allocation, returning `400 Bad Request` with full CSP/security headers. SSR `/wiki?q=...` reuses the startup-built `WikiSearchIndex`, skips BLAKE3 `ETag` hashing on dynamic `no-cache` responses, and enforces bounded concurrency and execution timeouts (`503` / `504`).
 - **Complete content & privacy validation (`CONTRACT.md` §5–§6):** `validate_all` scans canonical `serde_json` serialization of every public content model field, plus generated Atom/RSS feeds, sitemap XML, and client search JSON. Privacy checks use irreversible domain-separated `blake3` digests (`km-privacy-v1:`) and generic structural detectors (`/home/<user>`, private IPv4 and IPv6 ULA ranges, PEM/SSH/age private-key headers and tokens) with redacted errors (`{loc}: matched prohibited privacy rule`).
 
@@ -38,8 +38,8 @@ Include:
 
 In scope:
 
-- Axum HTTP server (`crates/site-server`), Markdown/RSS parsing, static file routing, dynamic search bounds, and CSP/security headers
-- Leptos SSR/CSR rendering (`crates/site-app`) and WASM island bundle
-- Release workflow gates (`.github/workflows/release.yml`, `scripts/build-bundle.sh`)
-- Deployment manifests (`deploy/Caddyfile`, `deploy/kennedy-mosoti-dev.service`)
-- Content privacy & claim-boundary guardrails (`CONTRACT.md` §5–§6)
+- Axum HTTP server (`crates/web-server`), HMAC-signed `/resume`, trace endpoint validation, and CSP/security headers
+- Leptos SSR frontend (`adapters/web-ui`) and Rust/WASM client (`adapters/web-wasm`)
+- Workflow and release gates (`.github/workflows/workspace-checks.yml`, `.github/workflows/release-artifacts.yml`, `xtask`)
+- Deployment manifests (`deploy/Caddyfile`, `nix/`)
+- Privacy & claim-boundary guardrails (`xtask verify`)
