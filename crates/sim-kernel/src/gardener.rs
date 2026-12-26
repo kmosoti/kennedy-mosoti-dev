@@ -107,6 +107,8 @@ pub struct Senses {
     pub drifting_off: bool,
     pub spinning_fast: bool,
     pub settled: bool,
+    /// Nobody is watching, so it can put its feet up until someone is.
+    pub alone: bool,
     /// The visitor prefers reduced motion, so it never dozes off.
     pub calm: bool,
 }
@@ -142,6 +144,11 @@ impl Gardener {
         if self.mood == Mood::Wander {
             self.awake_ms = self.awake_ms.saturating_add(dt_ms);
         }
+        if self.mood == Mood::Nap && s.alone {
+            // Any peace and quiet counts as a full nap, so it's up as soon as
+            // somebody comes back.
+            self.in_mood_ms = self.in_mood_ms.max(NAP_MS);
+        }
         let next = self.next(s)?;
         self.mood = next;
         self.in_mood_ms = 0;
@@ -158,9 +165,11 @@ impl Gardener {
         }
         match self.mood {
             Mood::Wander if s.trouble => Some(Mood::Notice),
-            Mood::Wander if self.awake_ms >= TIRED_AFTER_MS && !s.calm => Some(Mood::Nap),
+            Mood::Wander if (s.alone || self.awake_ms >= TIRED_AFTER_MS) && !s.calm => {
+                Some(Mood::Nap)
+            }
             Mood::Nap if s.trouble => Some(Mood::Notice),
-            Mood::Nap if after(NAP_MS) || s.drifting_off => Some(Mood::Wander),
+            Mood::Nap if !s.alone && (after(NAP_MS) || s.drifting_off) => Some(Mood::Wander),
             Mood::Notice | Mood::Hurry if !s.target_waiting => Some(Mood::Wander),
             Mood::Notice if after(NOTICE_MS) => Some(Mood::Hurry),
             Mood::Hurry if s.arrived => Some(Mood::Help),
@@ -193,6 +202,7 @@ mod tests {
         drifting_off: false,
         spinning_fast: false,
         settled: true,
+        alone: false,
         calm: false,
     };
 
@@ -213,6 +223,34 @@ mod tests {
         let mut g = Gardener::default();
         assert_eq!(run(&mut g, 9_500, Senses::default()), vec![Mood::Nap]);
         assert_eq!(g.step(50, TROUBLE), Some(Mood::Notice));
+    }
+
+    #[test]
+    fn sleeps_through_until_somebody_comes_back() {
+        let mut g = Gardener::default();
+        let alone = Senses {
+            alone: true,
+            drifting_off: true,
+            ..Senses::default()
+        };
+        assert_eq!(run(&mut g, 60_000, alone), vec![Mood::Nap]);
+        assert_eq!(g.step(50, Senses::default()), Some(Mood::Wander));
+    }
+
+    #[test]
+    fn finishes_helping_before_it_rests() {
+        let mut g = Gardener {
+            mood: Mood::Help,
+            ..Gardener::default()
+        };
+        let alone = Senses {
+            alone: true,
+            ..Senses::default()
+        };
+        assert_eq!(
+            run(&mut g, 5_000, alone),
+            vec![Mood::Celebrate, Mood::Wander, Mood::Nap]
+        );
     }
 
     #[test]

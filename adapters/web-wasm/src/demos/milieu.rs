@@ -1,6 +1,6 @@
 use super::{Demo, Out, View};
 use crate::diagram::{Plan, node};
-use crate::pen::{Align, DUCK, Ink, Mouth, Part, Pen, approach, lerp};
+use crate::pen::{Align, Ink, LINE, Mouth, Part, Pen, approach, lerp};
 
 const REQUESTS: [&str; 5] = [
     "Rename four files",
@@ -12,10 +12,10 @@ const REQUESTS: [&str; 5] = [
 
 static PLAN: Plan = Plan {
     nodes: &[
-        node('h', "HexCore", "makes the rules", 0.12, 0.5),
+        node('h', "HexCore", "makes the rules", 0.0, 0.5),
         node('m', "Milieu", "shows you", 0.5, 0.5),
-        node('t', "Terminal", "review here", 0.88, 0.27),
-        node('w', "Web page", "or here", 0.88, 0.75),
+        node('t', "Terminal", "review here", 1.0, 0.0),
+        node('w', "Web page", "or here", 1.0, 1.0),
     ],
     wires: &[('h', 'm'), ('m', 't'), ('m', 'w')],
     back: None,
@@ -46,6 +46,14 @@ fn waiting_at(v: View) -> f64 {
 impl Milieu {
     fn at_the_gate(&self) -> bool {
         matches!(self.robot, Robot::Asking | Robot::ToldToWait)
+    }
+
+    fn gate_goal(&self) -> f64 {
+        if self.robot == Robot::Leaving {
+            1.0
+        } else {
+            0.0
+        }
     }
 }
 
@@ -84,18 +92,17 @@ impl Demo for Milieu {
                 self.robot = Robot::Asking;
                 self.request += 1;
                 out.say("A new request. Still your call.");
-                out.send("hmt", Ink::Duck);
+                out.send("hmt", Ink::Accent);
             }
         }
     }
 
+    fn busy(&self) -> bool {
+        !self.at_the_gate() || (self.gate - self.gate_goal()).abs() > 0.005
+    }
+
     fn step(&mut self, dt: f64, v: View, out: &mut Out) {
-        let open = if self.robot == Robot::Leaving {
-            1.0
-        } else {
-            0.0
-        };
-        self.gate = lerp(self.gate, open, approach(6.0, dt));
+        self.gate = lerp(self.gate, self.gate_goal(), approach(6.0, dt));
         let speed = v.of(330.0, 190.0) * dt;
         match self.robot {
             Robot::Leaving if self.gate > 0.6 => {
@@ -104,7 +111,7 @@ impl Demo for Milieu {
                     self.x = -waiting_at(v) - 60.0;
                     self.request += 1;
                     self.robot = Robot::Returning;
-                    out.send("hmt", Ink::Duck);
+                    out.send("hmt", Ink::Accent);
                 }
             }
             Robot::Returning => {
@@ -122,11 +129,8 @@ impl Demo for Milieu {
         let ground = v.of(320.0, 370.0);
         let gate = v.of(560.0, 250.0);
         let home = waiting_at(v);
-        pen.line(
-            &[(20.0, ground + 3.0), (v.w - 20.0, ground + 3.0)],
-            Ink::Text,
-            3.0,
-        );
+        let floor = [(20.0, ground + 1.0), (v.w - 20.0, ground + 1.0)];
+        pen.line(&floor, Ink::Text, LINE);
         let trundle = if self.at_the_gate() || v.calm {
             0.0
         } else {
@@ -146,13 +150,13 @@ impl Demo for Milieu {
             },
         );
 
-        pen.boxed(gate - 13.0, ground - 96.0, 26.0, 99.0, 4.0, Ink::Bg);
+        pen.boxed(gate - 13.0, ground - 96.0, 26.0, 97.0, 4.0, Ink::Surface);
         pen.at(gate, ground - 80.0, 1.0, -self.gate * 1.25, || {
             let (long, step) = v.of((200.0, 46.0), (120.0, 27.0));
-            pen.boxed(0.0, -8.0, long, 16.0, 8.0, Ink::Coral);
+            pen.boxed(0.0, -8.0, long, 16.0, 8.0, Ink::Surface);
             for i in 0..4 {
                 let x = 22.0 + f64::from(i) * step;
-                pen.line(&[(x, -5.0), (x - 6.0, 5.0)], Ink::Bg, 5.0);
+                pen.line(&[(x, -4.0), (x - 5.0, 4.0)], Ink::Text, 5.0);
             }
         });
         let light = if self.robot == Robot::Leaving {
@@ -166,22 +170,29 @@ impl Demo for Milieu {
             let (w, h) = v.of((340.0, 84.0), (320.0, 86.0));
             let x = home + v.of(50.0, 75.0);
             let y = v.of(38.0, 40.0);
-            pen.boxed(x - w / 2.0, y, w, h, 14.0, Ink::Bg);
-            pen.at(x - v.of(30.0, 60.0), y + h - 1.5, 1.0, 0.0, || {
-                pen.art(&[Part::Fill(Ink::Bg, "M0 0l6 26l22 -26")]);
+            pen.boxed(x - w / 2.0, y, w, h, 8.0, Ink::Surface);
+            pen.at(x - v.of(30.0, 60.0), y + h - 1.0, 1.0, 0.0, || {
+                pen.art(&[Part::Fill(Ink::Surface, "M0 0l6 26l22 -26")]);
             });
             let ask = "Can I do this?";
-            pen.text(ask, x, y + 30.0, 15.0, 400, Ink::Muted, Align::Center);
+            pen.note(
+                ask,
+                x,
+                y + 31.0,
+                v.of(15.0, 17.0),
+                Ink::Muted,
+                Align::Center,
+            );
             let request = REQUESTS[self.request % REQUESTS.len()];
-            let size = v.of(20.0, 17.0);
-            pen.text(request, x, y + 58.0, size, 700, Ink::Text, Align::Center);
+            let size = v.of(20.0, 18.0);
+            pen.label(request, x, y + 60.0, size);
         }
 
         let duck = v.of(860.0, 340.0);
         let passing = self.robot == Robot::Leaving && home + self.x > duck - 90.0;
         if !passing {
             pen.at(duck, ground - v.of(46.0, 36.0), v.of(0.8, 0.6), 0.0, || {
-                pen.art(DUCK);
+                pen.duck(Ink::Duck);
             });
         }
     }

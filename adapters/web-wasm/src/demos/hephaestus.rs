@@ -1,16 +1,15 @@
 use super::{Demo, Out, View};
 use crate::diagram::{Plan, node};
-use crate::pen::Part;
-use crate::pen::{Align, Ink, Pen, dist, ease, lerp, mix, pick};
+use crate::pen::{Align, Ink, LINE, Pen, dist, ease, lerp, mix, pick};
 
 const BLOCKS: usize = 6;
 
 static PLAN: Plan = Plan {
     nodes: &[
-        node('c', "Code change", "split up", 0.12, 0.5),
+        node('c', "Code change", "split up", 0.0, 0.5),
         node('i', "Index", "seen this before?", 0.5, 0.5),
-        node('s', "Storage", "one copy each", 0.88, 0.27),
-        node('l', "Check log", "add only", 0.88, 0.75),
+        node('s', "Storage", "one copy each", 1.0, 0.0),
+        node('l', "Check log", "add only", 1.0, 1.0),
     ],
     wires: &[('c', 'i'), ('i', 's'), ('i', 'l')],
     back: None,
@@ -82,7 +81,7 @@ impl Hephaestus {
                 p: -(from as f64) * 0.1,
             });
         }
-        out.send("cis", Ink::Duck);
+        out.send("cis", Ink::Accent);
         out.say(match (new, BLOCKS - new) {
             (BLOCKS, _) => String::from("First save, so all six blocks are stored."),
             (0, _) => {
@@ -142,6 +141,10 @@ impl Demo for Hephaestus {
         self.edit(i, out);
     }
 
+    fn busy(&self) -> bool {
+        !self.moving.is_empty() || self.wobble.iter().any(|w| *w > 0.0)
+    }
+
     fn step(&mut self, dt: f64, v: View, _out: &mut Out) {
         for w in &mut self.wobble {
             *w = (*w - dt * 2.5).max(0.0);
@@ -165,12 +168,14 @@ impl Demo for Hephaestus {
             "Your code. Click a block to change it.",
             mid,
             v.of(34.0, 36.0),
-            v.of(17.0, 16.0),
+            17.0,
         );
         for (i, block) in self.code.into_iter().enumerate() {
             let (x, y) = code_spot(i, v);
             let turn = (self.wobble[i] * 14.0).sin() * self.wobble[i] * 0.25;
-            pen.at(x, y, 1.0, turn, || draw_block(pen, block, big));
+            let unsaved = self.saves > 0 && !self.stored.contains(&block);
+            let ink = if unsaved { Ink::Accent } else { Ink::Surface };
+            pen.at(x, y, 1.0, turn, || draw_block(pen, block, big, ink));
         }
         if self.saves > 0 {
             let s = if self.saves == 1 { "" } else { "s" };
@@ -183,9 +188,8 @@ impl Demo for Hephaestus {
             if self.checks > 0 {
                 kept.push_str(&format!(", checks: {}", self.checks));
             }
-            let size = v.of(18.0, 15.0);
             let write = |s: &str, y: f64| {
-                pen.text(s, mid, y, size, 700, Ink::Text, Align::Center);
+                pen.note(s, mid, y, 17.0, Ink::Text, Align::Center);
             };
             if v.small {
                 write(&made, 150.0);
@@ -195,10 +199,10 @@ impl Demo for Hephaestus {
             }
         }
         let shelf = v.of(212.0, 200.0);
-        pen.line(&[(20.0, shelf), (v.w - 20.0, shelf)], Ink::Text, 3.0);
+        pen.line(&[(20.0, shelf), (v.w - 20.0, shelf)], Ink::Text, LINE);
         if self.stored.is_empty() && self.moving.is_empty() {
             let note = "Storage is empty";
-            pen.text(note, mid, 300.0, 17.0, 400, Ink::Muted, Align::Center);
+            pen.note(note, mid, 300.0, 17.0, Ink::Muted, Align::Center);
         }
 
         let room = v.of(24, 28);
@@ -206,7 +210,9 @@ impl Demo for Hephaestus {
         let skip = (self.stored.len() + arriving).saturating_sub(room);
         for (i, block) in self.stored.iter().skip(skip).enumerate() {
             let (x, y) = shelf_spot(i, v);
-            pen.at(x, y, 1.0, 0.0, || draw_block(pen, *block, little));
+            pen.at(x, y, 1.0, 0.0, || {
+                draw_block(pen, *block, little, Ink::Surface);
+            });
         }
         let mut free = self.stored.len();
         for m in &self.moving {
@@ -224,15 +230,15 @@ impl Demo for Hephaestus {
             let (x, y) = mix(code_spot(m.from, v), to, e);
             pen.alpha(if m.repeat { 1.0 - e * 0.9 } else { 1.0 });
             pen.at(x, y, 1.0, 0.0, || {
-                draw_block(pen, m.block, lerp(big, little, e))
+                let ink = if m.repeat { Ink::Surface } else { Ink::Accent };
+                draw_block(pen, m.block, lerp(big, little, e), ink);
             });
             pen.alpha(1.0);
         }
     }
 }
 
-fn draw_block(pen: &Pen, block: usize, size: f64) {
-    const INKS: [Ink; 5] = [Ink::Duck, Ink::Coral, Ink::Busy, Ink::Good, Ink::Bg];
+fn draw_block(pen: &Pen, block: usize, size: f64, ink: Ink) {
     const MARKS: [&str; 7] = [
         "M-14 -10h28M-14 2h18M-14 14h24",
         "M-14 14L0 -14L14 14Z",
@@ -242,10 +248,9 @@ fn draw_block(pen: &Pen, block: usize, size: f64) {
         "M-16 8L-6 -8L6 8L16 -8",
         "M-12 -12h24v24h-24Z",
     ];
-    let ink = INKS[block % INKS.len()];
-    pen.boxed(-size / 2.0, -size / 2.0, size, size, 6.0, ink);
+    pen.boxed(-size / 2.0, -size / 2.0, size, size, 4.0, ink);
     pen.at(0.0, 0.0, size / 60.0, 0.0, || {
-        pen.art(&[Part::Line(MARKS[block % MARKS.len()])]);
+        pen.path(MARKS[block % MARKS.len()], ink.text(), LINE);
     });
 }
 

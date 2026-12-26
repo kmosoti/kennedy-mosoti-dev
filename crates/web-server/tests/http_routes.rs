@@ -50,11 +50,7 @@ async fn serves_ssr_pages_with_zstd_and_no_brotli() {
 
     assert!(html.contains("property=\"og:title\""));
 
-    for path in [
-        "/fonts/inconsolata.woff2",
-        "/fonts/schibsted-grotesk.woff2",
-        "/fonts/unbounded.woff2",
-    ] {
+    for path in ["/fonts/inconsolata.woff2", "/fonts/schibsted-grotesk.woff2"] {
         assert!(html.contains(path));
         let font_res = app
             .clone()
@@ -69,6 +65,41 @@ async fn serves_ssr_pages_with_zstd_and_no_brotli() {
                 .and_then(|v| v.to_str().ok()),
             Some("font/woff2")
         );
+    }
+}
+
+#[tokio::test]
+async fn sends_the_theme_the_visitor_chose_and_dark_otherwise() {
+    let app = build_router(AppState::default());
+    let cases = [
+        (None, "dark"),
+        (Some("theme=light"), "light"),
+        (Some("other=1; theme=light"), "light"),
+        (Some("theme=dark"), "dark"),
+        (Some("theme=\"><script>"), "dark"),
+    ];
+    for path in ["/", "/moiric", "/no-such-page"] {
+        for (cookie, theme) in cases {
+            let mut req = Request::get(path);
+            if let Some(cookie) = cookie {
+                req = req.header(header::COOKIE, cookie);
+            }
+            let res = app
+                .clone()
+                .oneshot(req.body(Body::empty()).unwrap())
+                .await
+                .unwrap();
+            let varies = res
+                .headers()
+                .get_all(header::VARY)
+                .iter()
+                .any(|v| v == "Cookie");
+            assert!(varies, "{path} must not share a cache entry between themes");
+            let body = to_bytes(res.into_body(), 1024 * 1024).await.unwrap();
+            let html = String::from_utf8_lossy(&body);
+            let root = format!("<html lang=\"en\" data-theme=\"{theme}\">");
+            assert!(html.contains(&root), "{path} with {cookie:?}");
+        }
     }
 }
 

@@ -9,7 +9,7 @@ Hexagonal Sans-I/O Rust workspace powering [kennedy.mosoti.dev](https://kennedy.
 - `crates/sim-kernel`: `#![no_std]` pure state machine driving the staged rollout, pipe-buffer deadlock, and public `MoiricDev` repository models with an FNV-1a hash-chained ledger.
 - `crates/web-ports`: `#![no_std]` trait boundaries and validated trace wire types (`CharacterBrain`, `RepoCatalog`, `UserTraceEvent`).
 - `adapters/brain-fake`: Offline grounded responder emitting explicit `EvidenceClass` and pinned `CitationRef` IDs.
-- `adapters/web-ui`: Leptos `0.8.23` SSR frontend rendering semantic zero-JS HTML/CSS and SVG baselines.
+- `adapters/web-ui`: Leptos `0.8.23` SSR frontend rendering semantic zero-JS HTML/CSS and SVG baselines. Every color, size, corner and duration comes from `src/styles/tokens.css`, and `tests/design_rules.rs` keeps it that way.
 - `adapters/web-wasm`: Pure Rust/WASM client (`wasm-bindgen` + `web-sys`, `opt-level = "z"`, LTO, `wasm-opt -Oz`) driving the interactive terminal, the canvas scenes (planet, on-call game, project demos, server map), project cards, and ephemeral `/api/trace` events.
 - `crates/web-server`: Axum `0.8` HTTP server serving SSR pages (`/` and `/moiric`), compiled WASM assets (`/pkg/*`), `/api/spec/{repo}`, `POST /api/ask`, `POST /api/trace`, HMAC-signed `/resume`, and `/healthz`, with an optional UDS FabricO11y Spindle telemetry sink.
 - `xtask`: Pure Rust builder, resume link signer, and verifier (`build-wasm`, `verify`, `sign-resume`).

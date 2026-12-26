@@ -1,0 +1,193 @@
+/* Typefaces, element defaults, links and focus. */
+@font-face {
+  font-family: 'Schibsted Grotesk';
+  font-weight: 400 900;
+  font-display: swap;
+  src: url('/fonts/schibsted-grotesk.woff2') format('woff2');
+}
+/* Inconsolata is drawn small, so it is scaled until its letters are as tall as
+   the sans beside them. */
+@font-face {
+  font-family: 'Inconsolata';
+  font-weight: 400 700;
+  font-display: swap;
+  size-adjust: 115%;
+  src: url('/fonts/inconsolata.woff2') format('woff2');
+}
+/* Stand-ins with the same proportions, so nothing moves when the real fonts
+   arrive. The sans needs one per weight, because its bolder weights widen less
+   than Arial's do. */
+@font-face {
+  font-family: 'Sans Fallback';
+  font-weight: 400 500;
+  src: local('Arial'), local('Liberation Sans');
+  size-adjust: 104.7%;
+  ascent-override: 93.3%;
+  descent-override: 24.6%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Sans Fallback';
+  font-weight: 600;
+  src: local('Arial Bold'), local('Liberation Sans Bold');
+  size-adjust: 99%;
+  ascent-override: 98.6%;
+  descent-override: 26%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Sans Fallback';
+  font-weight: 700;
+  src: local('Arial Bold'), local('Liberation Sans Bold');
+  size-adjust: 102.5%;
+  ascent-override: 95.3%;
+  descent-override: 25.2%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Mono Fallback';
+  src: local('Courier New'), local('Liberation Mono');
+  size-adjust: 95.82%;
+  ascent-override: 103.1%;
+  descent-override: 22.8%;
+  line-gap-override: 0%;
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    background: var(--canvas);
+    color: var(--ink);
+    -webkit-text-size-adjust: 100%;
+    scrollbar-color: var(--line) transparent;
+  }
+  body {
+    font: 400 var(--text-md) / 1.6 var(--sans);
+  }
+
+  body,
+  h1,
+  h2,
+  h3,
+  p,
+  dl,
+  dd,
+  ul,
+  ol {
+    margin: 0;
+  }
+
+  ul,
+  ol {
+    padding: 0;
+    list-style: none;
+  }
+
+  /* A little grain, so large flat areas don't look sterile. */
+  #shell {
+    position: relative;
+    isolation: isolate;
+    min-height: 100dvh;
+  }
+  #shell::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0.02;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='192' height='192'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='192' height='192' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-weight: 700;
+    letter-spacing: var(--tight);
+    text-wrap: balance;
+  }
+  h1 {
+    font-size: var(--display);
+    line-height: 1;
+  }
+  h2 {
+    font-size: var(--title);
+    line-height: 1.15;
+  }
+  h3 {
+    font-size: var(--text-lg);
+    line-height: 1.3;
+  }
+
+  p,
+  dd,
+  li {
+    max-inline-size: var(--measure);
+    text-wrap: pretty;
+  }
+
+  /* Metadata is monospaced, and its digits line up. .num goes on figures only:
+     this typeface widens the punctuation around them too. */
+  .meta {
+    color: var(--ink-muted);
+    font: 500 var(--text-sm) / 1.5 var(--mono);
+  }
+  .meta,
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  button,
+  input {
+    margin: 0;
+    color: inherit;
+    font: inherit;
+  }
+  button,
+  summary {
+    cursor: pointer;
+  }
+
+  a {
+    color: inherit;
+    text-decoration-color: var(--line);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-line);
+    outline-offset: 2px;
+  }
+
+  canvas,
+  svg {
+    display: block;
+  }
+  canvas {
+    width: 100%;
+    opacity: 0;
+    transition: opacity var(--slow) var(--ease);
+  }
+  .js canvas {
+    opacity: 1;
+  }
+
+  @media (hover: hover) {
+    a:hover {
+      text-decoration-color: currentColor;
+    }
+  }
+
+  /* The theme switch is one short crossfade. */
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: var(--base);
+    animation-timing-function: var(--ease);
+  }
+}

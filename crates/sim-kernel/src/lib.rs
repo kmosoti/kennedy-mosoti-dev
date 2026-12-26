@@ -5,6 +5,7 @@ extern crate alloc;
 
 pub mod edge;
 pub mod gardener;
+pub mod hexcore;
 pub mod oncall;
 pub mod rollout;
 pub mod specs;

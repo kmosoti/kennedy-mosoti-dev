@@ -3,7 +3,7 @@
 pub mod telemetry;
 
 use axum::extract::{Extension, Path, Query, Request, State};
-use axum::http::{HeaderName, HeaderValue, StatusCode, header};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
@@ -26,14 +26,13 @@ use tower_http::limit::RequestBodyLimitLayer;
 use tower_http::set_header::SetResponseHeaderLayer;
 use tower_http::timeout::TimeoutLayer;
 use web_ports::{BrainRequest, CharacterBrain, UserTraceEvent, is_valid_trace_id};
-use web_ui::StaticPaths;
+use web_ui::{StaticPaths, Theme};
 
 type HmacSha256 = Hmac<Sha256>;
 type PkgAssetMap = BTreeMap<String, (&'static str, Arc<[u8]>)>;
 
 const INCONSOLATA_WOFF2: &[u8] = include_bytes!("../assets/inconsolata.woff2");
 const SCHIBSTED_GROTESK_WOFF2: &[u8] = include_bytes!("../assets/schibsted-grotesk.woff2");
-const UNBOUNDED_WOFF2: &[u8] = include_bytes!("../assets/unbounded.woff2");
 const MAX_ASK_BODY_BYTES: usize = 4 * 1024;
 const MAX_TRACE_BODY_BYTES: usize = 2 * 1024;
 const MAX_QUESTION_BYTES: usize = 512;
@@ -154,21 +153,56 @@ fn load_static_manifest(path: &FsPath) -> Option<StaticPaths> {
     let init_js = val.get("init_js")?.as_str()?.to_owned();
     let font_woff2 = val.get("font_woff2")?.as_str()?.to_owned();
     let font_sans_woff2 = val.get("font_sans_woff2")?.as_str()?.to_owned();
-    let font_display_woff2 = val.get("font_display_woff2")?.as_str()?.to_owned();
     Some(StaticPaths {
         init_js,
         font_woff2,
         font_sans_woff2,
-        font_display_woff2,
     })
+}
+
+/// A page rendered once for each theme. The right one goes out first time, so
+/// nothing has to be recolored after it loads.
+#[derive(Clone)]
+struct Page {
+    dark: Arc<str>,
+    light: Arc<str>,
+}
+
+impl Page {
+    fn new(render: impl Fn(Theme) -> String) -> Self {
+        Self {
+            dark: render(Theme::Dark).into(),
+            light: render(Theme::Light).into(),
+        }
+    }
+
+    fn reply(&self, status: StatusCode, headers: &HeaderMap) -> Response {
+        let html = match chosen_theme(headers) {
+            Theme::Dark => &self.dark,
+            Theme::Light => &self.light,
+        };
+        let vary = [(header::VARY, "Cookie")];
+        (status, vary, Html(html.to_string())).into_response()
+    }
+}
+
+/// The theme switch keeps the visitor's choice in a cookie.
+fn chosen_theme(headers: &HeaderMap) -> Theme {
+    let light = headers
+        .get_all(header::COOKIE)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(';'))
+        .any(|pair| pair.trim() == "theme=light");
+    if light { Theme::Light } else { Theme::Dark }
 }
 
 #[derive(Clone)]
 pub struct AppState {
     brain: Arc<dyn CharacterBrain>,
-    kennedy_html: Arc<str>,
-    moiric_html: Arc<str>,
-    not_found_html: Arc<str>,
+    kennedy: Page,
+    moiric: Page,
+    not_found: Page,
     pkg_assets: Arc<PkgAssetMap>,
     behind_proxy: bool,
     resume_key: Option<Arc<[u8]>>,
@@ -188,14 +222,11 @@ impl AppState {
     }
 
     pub fn from_config(cfg: ServerConfig) -> Self {
-        let kennedy_html: Arc<str> = Arc::from(web_ui::render_page_with_paths(
-            SiteView::Kennedy,
-            &cfg.static_paths,
-        ));
-        let moiric_html: Arc<str> = Arc::from(web_ui::render_page_with_paths(
-            SiteView::Moiric,
-            &cfg.static_paths,
-        ));
+        let paths = &cfg.static_paths;
+        let page = |site| Page::new(|theme| web_ui::render_page_with_paths(site, paths, theme));
+        let kennedy = page(SiteView::Kennedy);
+        let moiric = page(SiteView::Moiric);
+        let not_found = Page::new(|theme| web_ui::render_not_found(paths, theme));
 
         let mut pkg_assets = BTreeMap::new();
         for (name, mime) in [
@@ -215,9 +246,9 @@ impl AppState {
 
         Self {
             brain: Arc::new(FakeBrain),
-            kennedy_html,
-            moiric_html,
-            not_found_html: Arc::from(web_ui::render_not_found(&cfg.static_paths)),
+            kennedy,
+            moiric,
+            not_found,
             pkg_assets: Arc::new(pkg_assets),
             behind_proxy: cfg.behind_proxy,
             resume_key: cfg.resume_key.map(Arc::from),
@@ -242,10 +273,6 @@ pub fn build_router(state: AppState) -> Router {
         .route(
             "/fonts/schibsted-grotesk.woff2",
             get(|| async { font(SCHIBSTED_GROTESK_WOFF2) }),
-        )
-        .route(
-            "/fonts/unbounded.woff2",
-            get(|| async { font(UNBOUNDED_WOFF2) }),
         )
         .fallback(not_found)
         .route("/pkg/{file}", get(pkg_asset))
@@ -286,19 +313,16 @@ pub fn build_router(state: AppState) -> Router {
     router
 }
 
-async fn kennedy_page(State(state): State<AppState>) -> Html<String> {
-    Html(state.kennedy_html.to_string())
+async fn kennedy_page(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    state.kennedy.reply(StatusCode::OK, &headers)
 }
 
-async fn moiric_page(State(state): State<AppState>) -> Html<String> {
-    Html(state.moiric_html.to_string())
+async fn moiric_page(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    state.moiric.reply(StatusCode::OK, &headers)
 }
 
-async fn not_found(State(state): State<AppState>) -> (StatusCode, Html<String>) {
-    (
-        StatusCode::NOT_FOUND,
-        Html(state.not_found_html.to_string()),
-    )
+async fn not_found(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    state.not_found.reply(StatusCode::NOT_FOUND, &headers)
 }
 
 async fn healthz() -> StatusCode {

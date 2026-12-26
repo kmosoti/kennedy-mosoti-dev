@@ -1,9 +1,12 @@
 use super::{Demo, Out, View};
 use crate::diagram::{Plan, node};
-use crate::pen::{Align, Ink, Mouth, Pen, approach, ease, lerp, mix};
+use crate::pen::{Ink, LINE, Mouth, Pen, approach, ease, lerp, mix};
+use sim_kernel::hexcore::{ACTIONS, OPENING};
 
 /// When the verdict is in, in seconds after a fix goes in.
 const VERDICT: f64 = 2.6;
+/// How long a proven fix then takes to reach the project.
+const ARRIVE: f64 = 0.7;
 
 /// A fix the robot is proud of, and what the test really says about it.
 struct Fix {
@@ -43,10 +46,10 @@ impl Fix {
 
 static PLAN: Plan = Plan {
     nodes: &[
-        node('a', "Assistant", "suggests a fix", 0.1, 0.5),
-        node('h', "HexCore", "checks the rules", 0.37, 0.5),
-        node('f', "Facts", "about this code", 0.63, 0.5),
-        node('p', "Proof", "or no deal", 0.9, 0.5),
+        node('a', "Assistant", "suggests a fix", 0.0, 0.0),
+        node('h', "HexCore", "checks the rules", 1.0 / 3.0, 0.0),
+        node('f', "Facts", "about this code", 2.0 / 3.0, 0.0),
+        node('p', "Proof", "or no deal", 1.0, 0.0),
     ],
     wires: &[('a', 'h'), ('h', 'f'), ('f', 'p')],
     back: None,
@@ -64,6 +67,10 @@ impl HexCore {
     fn has_proof(&self) -> bool {
         self.time >= VERDICT && !self.expired && self.fix.is_some_and(|i| FIXES[i].proven())
     }
+
+    fn door_goal(&self) -> f64 {
+        if self.has_proof() { 1.0 } else { 0.0 }
+    }
 }
 
 impl Demo for HexCore {
@@ -72,16 +79,11 @@ impl Demo for HexCore {
     }
 
     fn opening(&self) -> &'static str {
-        "The robot has three fixes. It says they're all perfect. Test them."
+        OPENING
     }
 
     fn actions(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            (FIXES[0].act, "Test fix 1"),
-            (FIXES[1].act, "Test fix 2"),
-            (FIXES[2].act, "Test fix 3"),
-            ("change-code", "Change the code afterwards"),
-        ]
+        ACTIONS.to_vec()
     }
 
     fn act(&mut self, act: &str, out: &mut Out) {
@@ -90,7 +92,7 @@ impl Demo for HexCore {
             self.time = 0.0;
             self.expired = false;
             out.say("\"Fixed it!\" says the robot. \"No need to check.\"");
-            out.send("ahf", Ink::Duck);
+            out.send("ahf", Ink::Accent);
         } else if self.has_proof() {
             self.expired = true;
             out.say(
@@ -100,6 +102,11 @@ impl Demo for HexCore {
         } else {
             out.say("There's no proof to tear up yet. Find the fix that really works first.");
         }
+    }
+
+    fn busy(&self) -> bool {
+        let settling = (self.door - self.door_goal()).abs() > 0.005;
+        settling || self.fix.is_some() && self.time < VERDICT + ARRIVE
     }
 
     fn step(&mut self, dt: f64, v: View, out: &mut Out) {
@@ -114,8 +121,7 @@ impl Demo for HexCore {
                 out.send("fp", Ink::Good);
             }
         }
-        let open = if self.has_proof() { 1.0 } else { 0.0 };
-        self.door = lerp(self.door, open, approach(6.0, dt));
+        self.door = lerp(self.door, self.door_goal(), approach(6.0, dt));
     }
 
     fn draw(&self, pen: &Pen, v: View, t: f64) {
@@ -128,7 +134,7 @@ impl Demo for HexCore {
         let proof = self.has_proof();
 
         let (l, r) = v.of((40.0, 230.0), (20.0, 170.0));
-        pen.line(&[(l, ry + 3.0), (r, ry + 3.0)], Ink::Text, 3.0);
+        pen.line(&[(l, ry + 1.0), (r, ry + 1.0)], Ink::Text, LINE);
         pen.at(rx, ry, v.of(1.35, 1.25), 0.0, || {
             let sheepish = fix.is_some() && judged && !proof;
             let mouth = if sheepish { Mouth::Oh } else { Mouth::Happy };
@@ -145,19 +151,19 @@ impl Demo for HexCore {
             (after, "After the fix", 2.1, fix.map(|f| f.passes_after)),
         ];
         for (x, label, when, passed) in results {
-            pen.boxed(x - bw / 2.0, top, bw, bh, 10.0, Ink::Bg);
-            pen.label(label, x, top + bh + 22.0, 16.0);
+            pen.boxed(x - bw / 2.0, top, bw, bh, 8.0, Ink::Surface);
+            pen.label(label, x, top + bh + 24.0, 17.0);
             let shown = passed.filter(|_| self.time > when);
             let ink = match shown {
                 Some(true) => Ink::Good,
                 Some(false) => Ink::Bad,
-                None => Ink::Line,
+                None => Ink::Fill,
             };
             let y = top + bh / 2.0;
             pen.ring(x, y, v.of(38.0, 28.0), ink);
             pen.at(x, y, 1.0, 0.0, || match shown {
-                Some(true) => pen.path("M-14 0l10 11l18 -22", Ink::Bg, 6.0),
-                Some(false) => pen.path("M-12 -12l24 24m0 -24l-24 24", Ink::Bg, 6.0),
+                Some(true) => pen.path("M-14 0l10 11l18 -22", Ink::Surface, 5.0),
+                Some(false) => pen.path("M-12 -12l24 24m0 -24l-24 24", Ink::Surface, 5.0),
                 None => {}
             });
         }
@@ -165,14 +171,14 @@ impl Demo for HexCore {
         let (dx, dy) = v.of((840.0, 300.0), (310.0, 399.0));
         let (dw, dh) = v.of((130.0, 200.0), (110.0, 150.0));
         let arch = [dw / 2.0, dw / 2.0, 0.0, 0.0];
-        pen.boxed_in(dx - dw / 2.0, dy - dh, dw, dh, arch, Ink::Line, Ink::Text);
+        pen.boxed_in(dx - dw / 2.0, dy - dh, dw, dh, arch, Ink::Canvas, Ink::Text);
         if !v.small {
-            pen.label("Your project", dx, dy + 26.0, 16.0);
+            pen.label("Your project", dx, dy + 24.0, 17.0);
         }
         pen.c.save();
         let _ = pen.c.translate(dx - dw / 2.0, dy - dh);
         let _ = pen.c.scale(1.0 - self.door * 0.8, 1.0);
-        pen.boxed_in(0.0, 0.0, dw, dh, arch, Ink::Coral, Ink::Text);
+        pen.boxed_in(0.0, 0.0, dw, dh, arch, Ink::Fill, Ink::Text);
         pen.dot(dw - 20.0, dh * 0.6, 5.0, Ink::Text);
         pen.c.restore();
 
@@ -187,28 +193,19 @@ impl Demo for HexCore {
             let (leg, p) = match self.time {
                 s if s < 0.9 => (0, s / 0.7),
                 s if s < 1.8 => (1, (s - 1.3) / 0.5),
-                s => (2, (s - VERDICT) / 0.7),
+                s => (2, (s - VERDICT) / ARRIVE),
             };
             let (x, y) = mix(stops[leg], stops[leg + 1], ease(p));
-            pen.boxed_in(
-                x - 20.0,
-                y - 25.0,
-                40.0,
-                50.0,
-                [4.0; 4],
-                Ink::Duck,
-                Ink::Night,
-            );
+            pen.boxed(x - 20.0, y - 25.0, 40.0, 50.0, 4.0, Ink::Accent);
             for (i, end) in [11.0, 11.0, 2.0].into_iter().enumerate() {
                 let y = y - 12.0 + i as f64 * 11.0;
-                pen.line(&[(x - 11.0, y), (x + end, y)], Ink::Night, 3.0);
+                pen.line(&[(x - 11.0, y), (x + end, y)], Ink::OnAccent, LINE);
             }
         }
         if self.expired {
             pen.at(dx, dy - dh / 2.0, 1.0, 0.2, || {
-                pen.boxed(-54.0, -18.0, 108.0, 36.0, 4.0, Ink::Bg);
-                let note = "proof expired";
-                pen.text(note, 0.0, 5.0, 15.0, 700, Ink::Bad, Align::Center);
+                pen.boxed(-62.0, -18.0, 124.0, 36.0, 4.0, Ink::Surface);
+                pen.words("proof expired", 6.0, 17.0, Ink::Bad);
             });
         }
     }
@@ -217,6 +214,13 @@ impl Demo for HexCore {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_fix_has_a_button() {
+        for fix in &FIXES {
+            assert!(ACTIONS.iter().any(|(act, _)| *act == fix.act));
+        }
+    }
 
     #[test]
     fn exactly_one_fix_is_honest() {

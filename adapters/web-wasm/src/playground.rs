@@ -5,21 +5,19 @@ use crate::RuntimeCtx;
 use crate::cards::rich;
 use crate::demos::{self, Demo, Out, View};
 use crate::diagram::Diagram;
-use crate::pen::Surface;
+use crate::pen::{Ink, Surface};
 use crate::stage::{
-    Env, Scene, Stage, all, cursor, html, listen, local, on_click_within, set_text,
+    Env, Scene, Stage, Tick, all, cursor, html, listen, local, on_click_within, set_text,
 };
-use crate::trace;
-use sim_kernel::{MoiricRepo, SiteView};
+use sim_kernel::MoiricRepo;
 use std::cell::RefCell;
 use std::rc::Rc;
 use web_ports::TraceKind;
 use web_sys::{Document, Event, FocusOptions, HtmlElement, MouseEvent, Window};
 
 /// Demos draw in these units, whatever size the canvas is on the page.
-const WIDE: f64 = 1000.0;
-const NARROW: f64 = 400.0;
-const NARROW_BELOW: f64 = 640.0;
+const WIDE: (f64, f64) = (1000.0, 380.0);
+const TALL: (f64, f64) = (400.0, 440.0);
 
 pub struct Playground {
     surface: Surface,
@@ -67,8 +65,8 @@ pub fn wire(stage: &mut Stage, ctx: &Rc<RefCell<RuntimeCtx>>, win: &Window, doc:
     on_click_within(&tabs, "[data-repo]", move |tab| {
         let slug = tab.get_attribute("data-repo").unwrap_or_default();
         if let Some(repo) = MoiricRepo::from_slug(&slug) {
-            emit(&c, TraceKind::RepoSelect { repo });
-            s.borrow_mut().open(repo);
+            c.borrow().emit(TraceKind::RepoSelect { repo });
+            s.borrow_mut().visit(repo);
         }
     });
     let (s, c) = (Rc::clone(&scene), Rc::clone(ctx));
@@ -78,13 +76,13 @@ pub fn wire(stage: &mut Stage, ctx: &Rc<RefCell<RuntimeCtx>>, win: &Window, doc:
         let repo = s.repo;
         s.act(&act);
         drop(s);
-        emit(&c, TraceKind::RepoAction { repo, action: act });
+        c.borrow().emit(TraceKind::RepoAction { repo, action: act });
     });
     // Project cards link to `#name`, and so do pages elsewhere on the site.
     let (s, w) = (Rc::clone(&scene), win.clone());
     listen(win, "hashchange", move |_: Event| {
         if let Some(repo) = hash(&w) {
-            s.borrow_mut().open(repo);
+            s.borrow_mut().visit(repo);
             s.borrow().scroll_to();
         }
     });
@@ -95,7 +93,7 @@ pub fn wire(stage: &mut Stage, ctx: &Rc<RefCell<RuntimeCtx>>, win: &Window, doc:
         listen(&play, "click", move |_: MouseEvent| {
             let href = link.get_attribute("href").unwrap_or_default();
             if let Some(repo) = MoiricRepo::from_slug(href.trim_start_matches('#')) {
-                s.borrow_mut().open(repo);
+                s.borrow_mut().visit(repo);
                 s.borrow().scroll_to();
             }
         });
@@ -119,32 +117,35 @@ pub fn wire(stage: &mut Stage, ctx: &Rc<RefCell<RuntimeCtx>>, win: &Window, doc:
     stage.add(diagram);
 }
 
-fn emit(ctx: &Rc<RefCell<RuntimeCtx>>, kind: TraceKind) {
-    let c = ctx.borrow();
-    let site = trace::trace_site(c.site == SiteView::Moiric);
-    trace::emit(&c.win, &c.trace_id, site, kind);
-}
-
 impl Playground {
+    /// `scenes.css` picks the canvas's shape, and the layout follows it.
     fn view(&self) -> View {
-        let small = self.surface.w < NARROW_BELOW;
-        let w = if small { NARROW } else { WIDE };
+        let small = self.surface.h > self.surface.w * 0.55;
         View {
             small,
-            w,
+            w: if small { TALL.0 } else { WIDE.0 },
             calm: self.calm,
         }
     }
 
-    /// Demo units to CSS pixels.
-    fn scale(&self) -> f64 {
-        self.surface.w / self.view().w
+    /// Where demo units sit on the canvas: how far in, and how big.
+    fn fit(&self) -> (f64, f64) {
+        let (w, h) = if self.view().small { TALL } else { WIDE };
+        let scale = (self.surface.w / w).min(self.surface.h / h).max(0.01);
+        ((self.surface.w - w * scale) / 2.0, scale)
     }
 
     fn point(&self, e: &MouseEvent) -> (f64, f64) {
         let (x, y) = local(&self.surface.canvas, e);
-        let s = self.scale().max(0.01);
-        (x / s, y / s)
+        let (inset, scale) = self.fit();
+        ((x - inset) / scale, y / scale)
+    }
+
+    /// Opens a project somebody chose, and shows them the way through it.
+    fn visit(&mut self, repo: MoiricRepo) {
+        self.open(repo);
+        let route = self.demo.plan().route();
+        self.diagram.borrow_mut().send(&route, Ink::Accent);
     }
 
     fn scroll_to(&self) {
@@ -195,10 +196,14 @@ impl Playground {
         let Some(root) = html(&self.doc, "demo-actions") else {
             return;
         };
-        let same_set = want.len() == self.buttons.len()
-            && want.iter().zip(&self.buttons).all(|(a, b)| a.0 == b.0);
+        let there = all(&self.doc, "#demo-actions [data-act]");
+        let same_set = want.len() == there.len()
+            && want
+                .iter()
+                .zip(&there)
+                .all(|(a, b)| b.get_attribute("data-act").as_deref() == Some(a.0));
         if same_set {
-            for (btn, (_, label)) in all(&self.doc, "#demo-actions [data-act]").iter().zip(&want) {
+            for (btn, (_, label)) in there.iter().zip(&want) {
                 set_text(btn, label);
             }
         } else {
@@ -250,14 +255,20 @@ impl Scene for Playground {
         &self.surface.canvas
     }
 
-    fn frame(&mut self, env: &Env, dt: f64, t: f64) {
+    fn busy(&self) -> bool {
+        self.demo.busy()
+    }
+
+    fn frame(&mut self, env: &Env, tick: Tick) {
         let pen = env.pen(&mut self.surface);
         let view = self.view();
-        let scale = self.scale();
+        let (inset, scale) = self.fit();
+        let _ = pen.c.translate(inset, 0.0);
         let _ = pen.c.scale(scale, scale);
         let mut out = Out::default();
-        self.demo.step(dt, view, &mut out);
-        self.demo.draw(&pen, view, if env.calm { 1.0 } else { t });
+        self.demo.step(tick.dt, view, &mut out);
+        let t = if env.calm { 1.0 } else { tick.t };
+        self.demo.draw(&pen, view, t);
         self.apply(out);
     }
 }

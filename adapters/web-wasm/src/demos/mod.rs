@@ -20,7 +20,7 @@ pub struct View {
 }
 
 impl View {
-    /// Picks between the wide layout and the phone layout.
+    /// Picks between the wide layout and the tall one.
     pub fn of<T>(self, wide: T, narrow: T) -> T {
         if self.small { narrow } else { wide }
     }
@@ -56,6 +56,8 @@ pub trait Demo {
         None
     }
     fn click(&mut self, _i: usize, _out: &mut Out) {}
+    /// Whether something the visitor set off is still playing out.
+    fn busy(&self) -> bool;
     fn step(&mut self, dt: f64, v: View, out: &mut Out);
     fn draw(&self, pen: &Pen, v: View, t: f64);
 }
@@ -84,6 +86,20 @@ mod tests {
             for (a, b) in plan.wires.iter().copied().chain(plan.back) {
                 assert!(known(a) && known(b), "{}: {a}{b}", repo.name());
             }
+        }
+    }
+
+    #[test]
+    fn every_diagram_has_a_way_through() {
+        for repo in MoiricRepo::ALL {
+            assert!(open(repo).plan().route().len() > 2, "{}", repo.name());
+        }
+    }
+
+    #[test]
+    fn nothing_is_going_on_until_a_visitor_starts_it() {
+        for repo in MoiricRepo::ALL {
+            assert!(!open(repo).busy(), "{}", repo.name());
         }
     }
 
