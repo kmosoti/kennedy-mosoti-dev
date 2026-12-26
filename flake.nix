@@ -67,6 +67,9 @@
         caddy-edge = caddyEdge;
         edge-canon = edgeCanon;
         spindle = spindlePkg;
+        nomos-cell = nomosCellPkg;
+        rust-wasm-toolchain = mosotiBuild.rustWasmToolchain;
+        mosoti-cargo-vendor = mosotiBuild.cargoVendorDir;
         default = mosotiPkg;
       };
 
