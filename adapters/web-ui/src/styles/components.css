@@ -1,0 +1,411 @@
+/* Controls and panels. State changes move transform and opacity, nothing else;
+   colors switch at once. */
+@layer components {
+  /* A panel keeps everything with corners exactly --inset from its edge, so
+     the corners nest. Text has no corners, so .pad gives it more room. */
+  .panel {
+    padding: var(--inset);
+    background: var(--surface);
+    border-radius: var(--radius-lg);
+    box-shadow:
+      0 0 0 1px var(--hairline),
+      inset 0 1px 0 var(--highlight);
+  }
+  .screen,
+  .bar {
+    border-radius: var(--radius-md);
+  }
+  .screen {
+    background: var(--canvas);
+  }
+  .pad {
+    padding: var(--space-2);
+  }
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  .btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--space-5);
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    text-decoration: none;
+    transition: transform var(--fast) var(--ease);
+  }
+  .btn.alt {
+    border-color: var(--hairline);
+    background: var(--raised);
+    color: var(--ink);
+    box-shadow: inset 0 1px 0 var(--highlight);
+  }
+  /* The tint that hovering and pressing fade in. */
+  .btn::after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    background: currentColor;
+    opacity: 0;
+    transition: opacity var(--fast) var(--ease);
+  }
+  .btn:active {
+    transform: translateY(1px);
+  }
+  .btn:active::after {
+    opacity: 0.16;
+  }
+  .btn[aria-disabled='true'] {
+    border-color: var(--hairline);
+    background: var(--raised);
+    color: var(--ink-muted);
+    text-decoration: line-through;
+    cursor: default;
+  }
+  .btn[aria-disabled='true']:active {
+    transform: none;
+  }
+  @media (hover: hover) {
+    .btn:not([aria-disabled='true']):hover::after {
+      opacity: 0.08;
+    }
+  }
+  @media (pointer: coarse) {
+    .btn {
+      min-height: var(--space-6);
+    }
+  }
+  /* On a phone a row of links fills the width, so it can't be a hair too wide
+     and wrap. */
+  @media (max-width: 29.99rem) {
+    .links > li {
+      flex: 1 1 auto;
+    }
+    .links .btn {
+      display: flex;
+      padding-inline: var(--space-1);
+    }
+    .foot .links > :first-child {
+      flex-basis: 100%;
+    }
+  }
+  @media (max-width: 20.99rem) {
+    .links > :first-child {
+      flex-basis: 100%;
+    }
+  }
+
+  .skip {
+    position: absolute;
+    top: var(--space-1);
+    left: var(--gutter);
+    z-index: 9;
+    transform: translateY(-200%);
+  }
+  .skip:focus {
+    transform: none;
+  }
+
+  /* Things with one selected: the page menu, the theme switch, the projects
+     and the planets. A bar grows under, or over, whatever is on. */
+  .menu a,
+  #btn-theme,
+  .pick {
+    position: relative;
+  }
+  .menu a::after,
+  #btn-theme::after,
+  .pick::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 2px;
+    background: var(--accent-line);
+    transform: scaleX(0);
+    transition: transform var(--slow) var(--ease);
+  }
+  .menu a[aria-current]::after,
+  #btn-theme[aria-pressed='true']::after,
+  .pick[aria-pressed='true']::after {
+    transform: none;
+  }
+  .home,
+  .menu a,
+  #btn-theme {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--space-6);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .menu a,
+  #btn-theme {
+    font-weight: 500;
+  }
+  #btn-theme,
+  .pick {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  @media (hover: hover) {
+    .menu a:not([aria-current]):hover::after,
+    #btn-theme[aria-pressed='false']:hover::after,
+    .pick[aria-pressed='false']:hover::after {
+      background: var(--line);
+      transform: none;
+    }
+  }
+
+  summary {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--space-5);
+    font-weight: 600;
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary::before {
+    content: '';
+    width: var(--space-1);
+    height: var(--space-1);
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(-45deg);
+    transition: transform var(--base) var(--ease);
+  }
+  details[open] summary::before {
+    transform: rotate(45deg);
+  }
+  details[open] > :not(summary) {
+    margin-top: var(--space-1);
+    animation: arrive var(--base) var(--ease);
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+  }
+
+  /* The gardener's states. The accent sits behind whichever is current. */
+  .moods,
+  .moods ol,
+  .moods ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+  }
+  .moods {
+    margin-block: var(--space-2);
+  }
+  .moods ul {
+    gap: var(--space-1);
+  }
+  .mood {
+    position: relative;
+    isolation: isolate;
+    padding: var(--space-micro) var(--space-1);
+    border-radius: var(--radius-sm);
+    background: var(--raised);
+    color: var(--ink-muted);
+    font: 500 var(--text-sm) / 1.5 var(--mono);
+  }
+  .mood::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--accent);
+    opacity: 0;
+    transition: opacity var(--base) var(--ease);
+  }
+  .mood.on {
+    color: var(--on-accent);
+  }
+  .mood.on::before {
+    opacity: 1;
+  }
+  .moods ol .mood:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: calc(100% + var(--space-micro));
+    width: var(--space-2);
+    height: 1px;
+    background: var(--line);
+  }
+  #mind {
+    position: relative;
+    width: min(100%, 960px);
+    margin-inline: auto;
+    pointer-events: auto;
+  }
+  #mind h2 {
+    font-size: var(--text-md);
+    font-weight: 600;
+    letter-spacing: 0;
+    line-height: 1.6;
+  }
+  #mind .bar {
+    justify-content: space-between;
+    align-items: end;
+    row-gap: var(--space-2);
+  }
+  /* Room for the longest thing it says, so the button stays put. */
+  #say {
+    display: grid;
+    flex: 1 1 16rem;
+    align-self: center;
+    align-content: center;
+    max-inline-size: none;
+    padding-inline: var(--space-2);
+  }
+  @media (max-width: 63.99rem) {
+    #say {
+      min-height: 2lh;
+    }
+  }
+  @media (max-width: 39.99rem) {
+    #thought {
+      min-height: 2lh;
+    }
+    #say {
+      align-content: start;
+      min-height: 3lh;
+    }
+  }
+
+  .term {
+    font: 400 var(--text-sm) / 1.6 var(--mono);
+    min-width: 0;
+  }
+  .term-top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 var(--space-2);
+    padding: var(--space-micro) var(--space-2) var(--space-1);
+    border-bottom: 1px solid var(--hairline);
+  }
+  .term-log {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    height: 288px;
+    padding: var(--space-2);
+    border-radius: var(--radius-sm);
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+  }
+  @media (min-width: 40rem) {
+    .term-log {
+      height: 240px;
+    }
+  }
+  .tline {
+    max-inline-size: 80ch;
+  }
+  .tline.cmd {
+    color: var(--ink-muted);
+  }
+  .tline.cmd:not(:first-child) {
+    margin-top: var(--space-1);
+  }
+  .tline.warn {
+    color: var(--bad);
+  }
+  .term-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-2) var(--space-2);
+  }
+  .term-chip {
+    font-weight: 500;
+  }
+  @media (max-width: 39.99rem) {
+    .term-chips {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .term-chip {
+      padding-inline: var(--space-1);
+    }
+  }
+  .term-form {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: calc(var(--space-micro) - 1px);
+    padding-inline-start: var(--space-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--canvas);
+  }
+  .term-input {
+    flex: 1;
+    min-width: 0;
+    min-height: var(--space-5);
+    padding: 0;
+    border: 0;
+    background: none;
+    outline: none;
+  }
+  /* iOS zooms the page into any field smaller than 16px. */
+  @media (pointer: coarse) {
+    .term-input {
+      font-size: max(var(--text-sm), 1rem);
+    }
+  }
+  .term-input::placeholder {
+    color: var(--ink-muted);
+    opacity: 1;
+  }
+  .term-form:has(.term-input:focus-visible) {
+    outline: 2px solid var(--accent-line);
+    outline-offset: 2px;
+  }
+  .term-send {
+    border-radius: var(--radius-sm);
+  }
+
+  .pj {
+    font-weight: 600;
+    text-decoration-style: dotted;
+    text-decoration-thickness: 2px;
+  }
+  #card {
+    position: absolute;
+    z-index: 9;
+    width: min(344px, calc(100vw - 2 * var(--gutter)));
+    background: var(--raised);
+    animation: arrive var(--fast) var(--ease);
+  }
+  #card-tag {
+    font-weight: 600;
+  }
+  #card-story {
+    margin-top: var(--space-1);
+    line-height: 1.45;
+  }
+  #card .btn.alt {
+    background: var(--surface);
+  }
+}

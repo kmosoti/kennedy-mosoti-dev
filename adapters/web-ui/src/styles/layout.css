@@ -1,0 +1,201 @@
+/* Two tracks run down the whole page: a rail for headings and a wider one for
+   content. Below 960px they stack. */
+@layer layout {
+  .wrap {
+    width: min(100% - 2 * var(--gutter), var(--page));
+    margin-inline: auto;
+  }
+  .cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4) var(--space-8);
+    align-items: start;
+  }
+  .full {
+    grid-column: 1 / -1;
+  }
+  .stack > * + * {
+    margin-top: var(--space-2);
+  }
+  @media (min-width: 60rem) {
+    .cols {
+      grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    }
+    /* With one row beside it, a heading stays put while the row scrolls by. */
+    .cols > h2:nth-last-child(2) {
+      position: sticky;
+      top: var(--space-4);
+    }
+  }
+
+  .section {
+    padding-block: var(--section);
+    border-top: 1px solid var(--hairline);
+  }
+
+  .top {
+    border-bottom: 1px solid var(--hairline);
+  }
+  .nav {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 0 var(--space-4);
+    align-items: center;
+    padding-block: var(--space-1);
+  }
+  .home {
+    justify-self: start;
+    font-weight: 700;
+  }
+  .menu {
+    display: flex;
+    gap: var(--space-4);
+  }
+
+  .hero {
+    overflow: clip;
+  }
+  .intro {
+    padding-block: var(--space-8) var(--space-3);
+  }
+  /* The projects page: what follows its intro isn't inside a .section. */
+  .intro + .wrap {
+    padding-bottom: var(--section);
+  }
+  .role {
+    margin-top: var(--space-2);
+    font-weight: 600;
+  }
+  @media (min-width: 40rem) {
+    .lead {
+      font-size: var(--text-lg);
+      line-height: 1.45;
+    }
+  }
+  .links,
+  .btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+  .links {
+    margin-top: var(--space-3);
+  }
+
+  .facts > div,
+  .job,
+  .skills > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-micro) var(--space-4);
+    padding-block: var(--space-2);
+    border-top: 1px solid var(--hairline);
+  }
+  .facts > div:first-child,
+  .job:first-child,
+  .skills > div:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+  .facts > div {
+    row-gap: var(--space-2);
+  }
+  .facts dt,
+  .skills dt,
+  .job h3,
+  .tallies h3 {
+    font-size: var(--text-md);
+    font-weight: 600;
+    letter-spacing: 0;
+    line-height: 1.6;
+  }
+  .when {
+    line-height: 2;
+  }
+  @media (min-width: 40rem) {
+    .facts > div,
+    .job,
+    .skills > div {
+      padding-block: var(--space-3);
+    }
+    .job,
+    .skills > div {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+    }
+  }
+
+  .tallies,
+  .field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3) var(--space-4);
+  }
+  .field li {
+    padding-block: var(--space-1);
+  }
+  .field li + li {
+    border-top: 1px solid var(--hairline);
+  }
+  .field ul,
+  .field p {
+    margin-top: var(--space-1);
+  }
+  .field p {
+    padding-block: var(--space-1);
+  }
+  @media (min-width: 40rem) {
+    .tallies,
+    .field {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .play {
+    margin-top: var(--space-4);
+  }
+  .about {
+    padding-block: var(--space-4) var(--space-3);
+  }
+  .how {
+    margin-top: var(--space-6);
+  }
+  .about h2,
+  .how h2 {
+    font-size: var(--text-lg);
+    line-height: 1.3;
+  }
+
+  .farewell {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
+  .mail {
+    display: inline-block;
+    padding-block: var(--space-1);
+    font-size: var(--text-lg);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .lost {
+    min-height: calc(100dvh - var(--space-8));
+  }
+
+  @media (max-width: 47.99rem) {
+    .intro {
+      padding-block: var(--space-5) var(--space-2);
+    }
+    .nav {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .menu {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0 var(--space-1);
+    }
+  }
+}

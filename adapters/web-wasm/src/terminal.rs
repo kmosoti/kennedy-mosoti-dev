@@ -1,6 +1,7 @@
 use crate::cards::rich;
-use crate::{RuntimeCtx, el_by_id, html_by_id, trace};
-use sim_kernel::{MoiricRepo, SiteView};
+use crate::stage::{all, html, listen};
+use crate::{RuntimeCtx, theme};
+use sim_kernel::MoiricRepo;
 use std::cell::RefCell;
 use std::rc::Rc;
 use wasm_bindgen::JsCast;
@@ -8,8 +9,8 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_ports::{BrainReply, TraceKind};
 use web_sys::{
-    Headers, HtmlInputElement, KeyboardEvent, Request, RequestInit, RequestMode, Response,
-    SubmitEvent,
+    Headers, HtmlInputElement, KeyboardEvent, MouseEvent, Request, RequestInit, RequestMode,
+    Response, SubmitEvent,
 };
 
 const HELP: &str = "Ask a question in your own words, or type one of these: whoami, experience, skills, projects, contact, resume, theme, clear.";
@@ -85,61 +86,46 @@ impl History {
 }
 
 fn input_el(ctx: &RuntimeCtx) -> Option<HtmlInputElement> {
-    el_by_id(&ctx.doc, "term-input")?.dyn_into().ok()
+    html(&ctx.doc, "term-input")?.dyn_into().ok()
 }
 
 pub fn wire(ctx: &Rc<RefCell<RuntimeCtx>>) {
     let doc = ctx.borrow().doc.clone();
     let history = Rc::new(RefCell::new(History::default()));
 
-    if let Some(form) = el_by_id(&doc, "term-form") {
-        let ctx_c = Rc::clone(ctx);
-        let hist = Rc::clone(&history);
-        let cb = Closure::<dyn FnMut(SubmitEvent)>::new(move |ev: SubmitEvent| {
+    if let Some(form) = html(&doc, "term-form") {
+        let (ctx, hist) = (Rc::clone(ctx), Rc::clone(&history));
+        listen(&form, "submit", move |ev: SubmitEvent| {
             ev.prevent_default();
-            let Some(input) = input_el(&ctx_c.borrow()) else {
+            let Some(input) = input_el(&ctx.borrow()) else {
                 return;
             };
             let line = input.value().trim().to_owned();
             input.set_value("");
             if !line.is_empty() {
                 hist.borrow_mut().push(&line);
-                run_command(&ctx_c, &line);
+                run_command(&ctx, &line);
             }
         });
-        let _ = form.add_event_listener_with_callback("submit", cb.as_ref().unchecked_ref());
-        cb.forget();
     }
 
     if let Some(input) = input_el(&ctx.borrow()) {
         let target = input.clone();
-        let hist = Rc::clone(&history);
-        let cb = Closure::<dyn FnMut(KeyboardEvent)>::new(move |ev: KeyboardEvent| {
+        listen(&input, "keydown", move |ev: KeyboardEvent| {
             let older = match ev.key().as_str() {
                 "ArrowUp" => true,
                 "ArrowDown" => false,
                 _ => return,
             };
             ev.prevent_default();
-            target.set_value(hist.borrow_mut().step(older));
+            target.set_value(history.borrow_mut().step(older));
         });
-        let _ = input.add_event_listener_with_callback("keydown", cb.as_ref().unchecked_ref());
-        cb.forget();
     }
 
-    if let Ok(chips) = doc.query_selector_all(".term-chip") {
-        for i in 0..chips.length() {
-            if let Some(el) = chips
-                .item(i)
-                .and_then(|n| n.dyn_into::<web_sys::Element>().ok())
-            {
-                let cmd = el.get_attribute("data-cmd").unwrap_or_default();
-                let ctx_c = Rc::clone(ctx);
-                let cb = Closure::<dyn FnMut()>::new(move || run_command(&ctx_c, &cmd));
-                let _ = el.add_event_listener_with_callback("click", cb.as_ref().unchecked_ref());
-                cb.forget();
-            }
-        }
+    for chip in all(&doc, ".term-chip") {
+        let cmd = chip.get_attribute("data-cmd").unwrap_or_default();
+        let ctx = Rc::clone(ctx);
+        listen(&chip, "click", move |_: MouseEvent| run_command(&ctx, &cmd));
     }
 }
 
@@ -150,13 +136,13 @@ pub fn esc(s: &str) -> String {
         .replace('"', "&quot;")
 }
 
-fn append_line(ctx: &RuntimeCtx, html: &str, cls: &str) {
-    let Some(log) = el_by_id(&ctx.doc, "term-log") else {
+fn append_line(ctx: &RuntimeCtx, line: &str, cls: &str) {
+    let Some(log) = html(&ctx.doc, "term-log") else {
         return;
     };
     if let Ok(row) = ctx.doc.create_element("div") {
         row.set_class_name(format!("tline {cls}").trim_end());
-        row.set_inner_html(html);
+        row.set_inner_html(line);
         let _ = log.append_child(&row);
         while log.child_element_count() > 48 {
             let Some(first) = log.first_element_child() else {
@@ -165,9 +151,7 @@ fn append_line(ctx: &RuntimeCtx, html: &str, cls: &str) {
             let _ = log.remove_child(&first);
         }
     }
-    if let Some(el) = html_by_id(&ctx.doc, "term-log") {
-        el.set_scroll_top(el.scroll_height());
-    }
+    log.set_scroll_top(log.scroll_height());
 }
 
 fn run_command(ctx: &Rc<RefCell<RuntimeCtx>>, raw: &str) {
@@ -175,20 +159,15 @@ fn run_command(ctx: &Rc<RefCell<RuntimeCtx>>, raw: &str) {
     {
         let c = ctx.borrow();
         append_line(&c, &format!("$ {}", esc(raw)), "cmd");
-        trace::emit(
-            &c.win,
-            &c.trace_id,
-            trace::trace_site(c.site == SiteView::Moiric),
-            TraceKind::TerminalCmd {
-                verb: input.trace_verb().to_owned(),
-            },
-        );
+        c.emit(TraceKind::TerminalCmd {
+            verb: input.trace_verb().to_owned(),
+        });
     }
 
     match input {
         Input::Empty | Input::Help => append_line(&ctx.borrow(), HELP, ""),
         Input::Clear => {
-            if let Some(log) = el_by_id(&ctx.borrow().doc, "term-log") {
+            if let Some(log) = html(&ctx.borrow().doc, "term-log") {
                 log.set_inner_html("");
             }
         }
@@ -203,8 +182,8 @@ fn run_command(ctx: &Rc<RefCell<RuntimeCtx>>, raw: &str) {
             }
         }
         Input::Theme => {
-            let mut c = ctx.borrow_mut();
-            let next = c.toggle_theme();
+            let c = ctx.borrow();
+            let next = theme::toggle(&c);
             append_line(&c, &format!("Switched to {next} mode."), "");
         }
         Input::Ask(question) => {

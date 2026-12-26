@@ -1,15 +1,15 @@
 use super::{Demo, Out, View};
 use crate::diagram::{Plan, node};
-use crate::pen::{Align, Ink, Pen, approach, ease, lerp, pick};
+use crate::pen::{Ink, Pen, approach, ease, lerp, pick};
 
 const SETTINGS: usize = 24;
 
 static PLAN: Plan = Plan {
     nodes: &[
-        node('l', "Look", "what is there?", 0.1, 0.45),
-        node('p', "Plan", "what changed?", 0.37, 0.45),
-        node('f', "Fix", "only that", 0.63, 0.45),
-        node('c', "Check", "did it work?", 0.9, 0.45),
+        node('l', "Look", "what is there?", 0.0, 0.0),
+        node('p', "Plan", "what changed?", 1.0 / 3.0, 0.0),
+        node('f', "Fix", "only that", 2.0 / 3.0, 0.0),
+        node('c', "Check", "did it work?", 1.0, 0.0),
     ],
     wires: &[('l', 'p'), ('p', 'f'), ('f', 'c')],
     back: Some(('c', 'l')),
@@ -65,6 +65,11 @@ impl Nomos {
             Phase::Fixing => Some('f'),
             Phase::Checking => Some('c'),
         });
+    }
+
+    /// Something has changed that it hasn't dealt with or written down yet.
+    fn has_work(&self) -> bool {
+        self.changed.contains(&true) && self.reported != Some(self.changed)
     }
 
     fn disturb(&mut self) {
@@ -127,12 +132,20 @@ impl Demo for Nomos {
         );
     }
 
+    fn busy(&self) -> bool {
+        let sliding = self.knob.iter().zip(self.changed).any(|(knob, changed)| {
+            let to = if changed { 1.0 } else { 0.0 };
+            (knob - to).abs() > 0.005
+        });
+        self.phase != Phase::Resting || sliding || self.has_work()
+    }
+
     fn step(&mut self, dt: f64, _v: View, out: &mut Out) {
         self.time += dt;
         let drifted = self.changed.contains(&true);
         match self.phase {
             Phase::Resting => {
-                if self.time > 1.6 && drifted && self.reported != Some(self.changed) {
+                if self.time > 1.6 && self.has_work() {
                     self.enter(Phase::Looking, out);
                 }
             }
@@ -185,20 +198,24 @@ impl Demo for Nomos {
             let grow = if marked { 12.0 } else { 0.0 };
             let (w, h) = (step * 0.34, step * 0.72);
             let ink = if self.knob[i] > 0.5 {
-                Ink::Coral
+                Ink::Accent
             } else {
-                Ink::Good
+                Ink::Fill
             };
             let (bw, bh) = (w + grow, h + grow);
             pen.boxed(x - bw / 2.0, y - bh / 2.0, bw, bh, bw / 2.0, ink);
             let slide = lerp(-1.0, 1.0, self.knob[i]) * (h - w) / 2.0;
-            pen.ring(x, y + slide, w / 2.0 - 3.0, Ink::Bg);
+            pen.dot(x, y + slide, w / 2.0 - 4.0, ink.text());
         }
         if matches!(self.phase, Phase::Looking | Phase::Checking) {
             let wide = cols as f64 * step;
             let tall = (SETTINGS / cols) as f64 * step;
             let x = x0 + ease(self.time) * wide;
-            pen.line(&[(x, y0 - 14.0), (x, y0 + tall + 14.0)], Ink::Text, 5.0);
+            pen.line(
+                &[(x, y0 - 14.0), (x, y0 + tall + 14.0)],
+                Ink::AccentLine,
+                4.0,
+            );
         }
         let title = match self.phase {
             Phase::Resting if self.changed.contains(&true) => "Something is different",
@@ -209,7 +226,7 @@ impl Demo for Nomos {
             Phase::Checking => "Checking its own work",
         };
         let y = v.of(38.0, 50.0);
-        pen.text(title, v.w / 2.0, y, 20.0, 700, Ink::Text, Align::Center);
+        pen.label(title, v.w / 2.0, y, 20.0);
     }
 }
 

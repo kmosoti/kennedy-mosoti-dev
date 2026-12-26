@@ -15,10 +15,10 @@ const ACTS: [&str; 3] = ["use-tests", "use-logs", "use-duck"];
 
 static PLAN: Plan = Plan {
     nodes: &[
-        node('e', "Evidence", "locked", 0.12, 0.5),
+        node('e', "Evidence", "locked", 0.0, 0.5),
         node('c', "Checker", "needs a source", 0.5, 0.5),
-        node('a', "Document A", "published", 0.88, 0.27),
-        node('b', "Document B", "published", 0.88, 0.75),
+        node('a', "Document A", "published", 1.0, 0.0),
+        node('b', "Document B", "published", 1.0, 1.0),
     ],
     wires: &[('e', 'c'), ('c', 'a'), ('c', 'b')],
     back: None,
@@ -108,6 +108,10 @@ impl Demo for Realms {
         self.tie(i, out);
     }
 
+    fn busy(&self) -> bool {
+        self.trip.is_some()
+    }
+
     fn step(&mut self, dt: f64, v: View, out: &mut Out) {
         let Some(trip) = self.trip else {
             return;
@@ -125,7 +129,7 @@ impl Demo for Realms {
         }
     }
 
-    fn draw(&self, pen: &Pen, v: View, t: f64) {
+    fn draw(&self, pen: &Pen, v: View, _t: f64) {
         let home = v.of((410.0, 200.0), (200.0, 190.0));
         let end = v.of((860.0, 200.0), (200.0, 400.0));
         let e = ease(self.p);
@@ -140,46 +144,43 @@ impl Demo for Realms {
             let s = stone(i, v);
             let tied = self.source == Some(i);
             if tied {
-                let sway = (t * 2.0).sin() * 16.0 + 20.0;
-                let via = ((s.0 + claim.0) / 2.0, (s.1 + claim.1) / 2.0 + sway);
-                pen.curve(s, via, claim, Ink::Coral, 5.0);
+                let via = ((s.0 + claim.0) / 2.0, (s.1 + claim.1) / 2.0 + 20.0);
+                pen.curve(s, via, claim, Ink::AccentLine, 4.0);
             }
             let w = v.of(150.0, 116.0);
             pen.at(s.0, s.1, 1.0, (i as f64 - 1.0) * 0.03, || {
-                let back = if tied { Ink::Duck } else { Ink::Bg };
-                let corners = [22.0, 14.0, 18.0, 10.0];
-                pen.boxed_in(-w / 2.0, -32.0, w, 64.0, corners, back, Ink::Text);
-                let ink = if tied { Ink::Night } else { Ink::Text };
-                pen.wrapped(name, 0.0, w - 14.0, v.of(17.0, 15.0), 600, ink);
+                let back = if tied { Ink::Accent } else { Ink::Surface };
+                pen.boxed(-w / 2.0, -32.0, w, 64.0, 8.0, back);
+                pen.wrapped(name, 0.0, w - 14.0, 17.0, 600, back.text());
             });
         }
 
         if v.small {
             let long = 120.0 - open * 60.0;
-            pen.boxed(20.0, 280.0, long, 20.0, 4.0, Ink::Text);
-            pen.boxed(380.0 - long, 280.0, long, 20.0, 4.0, Ink::Text);
+            pen.boxed(20.0, 280.0, long, 20.0, 4.0, Ink::Fill);
+            pen.boxed(380.0 - long, 280.0, long, 20.0, 4.0, Ink::Fill);
         } else {
             let long = 110.0 - open * 70.0;
-            pen.boxed(636.0, 40.0, 28.0, long, 4.0, Ink::Text);
-            pen.boxed(636.0, 360.0 - long, 28.0, long, 4.0, Ink::Text);
+            pen.boxed(636.0, 40.0, 28.0, long, 4.0, Ink::Fill);
+            pen.boxed(636.0, 360.0 - long, 28.0, long, 4.0, Ink::Fill);
         }
 
         let (dw, dh, dy) = v.of((190.0, 270.0, 65.0), (300.0, 96.0, 336.0));
-        pen.boxed(end.0 - dw / 2.0, dy, dw, dh, 6.0, Ink::Bg);
+        pen.boxed(end.0 - dw / 2.0, dy, dw, dh, 8.0, Ink::Surface);
         let title = "The document";
-        pen.text(title, end.0, dy + 26.0, 16.0, 700, Ink::Text, Align::Center);
+        pen.label(title, end.0, dy + 27.0, 17.0);
         let keep = v.of(5, 2);
         let first = self.published.len().saturating_sub(keep);
         for (i, claim) in self.published[first..].iter().enumerate() {
             let x = end.0 - dw / 2.0 + 18.0;
             let y = dy + v.of(56.0, 50.0) + i as f64 * v.of(42.0, 25.0);
-            pen.dot(x, y - 5.0, 4.0, Ink::Coral);
+            pen.dot(x, y - 5.0, 4.0, Ink::Good);
             let words: Vec<_> = claim.split(' ').collect();
             let split = v.of(words.len().div_ceil(2), words.len());
             for (row, part) in [&words[..split], &words[split..]].into_iter().enumerate() {
                 let (x, y) = (x + 12.0, y + row as f64 * 18.0);
                 let line = part.join(" ");
-                pen.text(&line, x, y, 15.0, 400, Ink::Text, Align::Left);
+                pen.text(&line, x, y, 16.0, 400, Ink::Text, Align::Left);
             }
         }
 
@@ -196,10 +197,10 @@ impl Demo for Realms {
         };
         pen.at(claim.0 + shake, claim.1, size, 0.0, || {
             let w = v.of(210.0, 250.0);
-            let back = if refused { Ink::Coral } else { Ink::Duck };
-            pen.boxed_in(-w / 2.0, -38.0, w, 76.0, [8.0; 4], back, Ink::Night);
+            let edge = if refused { Ink::Bad } else { Ink::Text };
+            pen.boxed_in(-w / 2.0, -38.0, w, 76.0, [8.0; 4], Ink::Surface, edge);
             let text = CLAIMS[self.claim % CLAIMS.len()];
-            pen.wrapped(text, 0.0, w - 20.0, 18.0, 700, Ink::Night);
+            pen.wrapped(text, 0.0, w - 20.0, 18.0, 600, edge);
         });
     }
 }

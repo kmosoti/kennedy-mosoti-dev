@@ -1,59 +1,68 @@
 //! The 3,000-server rollout demo.
 
-use crate::{RuntimeCtx, el_by_id, on_click};
+use crate::pen::{Ink, Surface};
+use crate::stage::{Env, Scene, Stage, Tick, html, listen, set_text};
 use sim_kernel::rollout::{FLEET, RolloutFrame, RolloutMode, ServerState, rollout_frame};
 use std::cell::RefCell;
 use std::rc::Rc;
-use wasm_bindgen::JsCast;
-use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement};
+use web_sys::{Document, HtmlElement, MouseEvent};
 
-pub fn wire(ctx: &Rc<RefCell<RuntimeCtx>>) {
-    on_click(ctx, "btn-staged", |c| restart(c, RolloutMode::Staged));
-    on_click(ctx, "btn-at-once", |c| restart(c, RolloutMode::AllAtOnce));
+pub struct Fleet {
+    surface: Surface,
+    doc: Document,
+    mode: RolloutMode,
+    /// Milliseconds into the rollout, once someone has started one.
+    elapsed: Option<f64>,
 }
 
-fn restart(ctx: &mut RuntimeCtx, mode: RolloutMode) {
-    ctx.rollout_mode = mode;
-    ctx.rollout_start_ms = Some(ctx.last_ts_ms);
-}
-
-pub fn frame(ctx: &mut RuntimeCtx, ts_ms: f64) {
-    let Some(canvas) =
-        el_by_id(&ctx.doc, "fleet").and_then(|el| el.dyn_into::<HtmlCanvasElement>().ok())
-    else {
+pub fn wire(stage: &mut Stage, doc: &Document) {
+    let Some(surface) = Surface::by_id(doc, "fleet") else {
         return;
     };
+    let fleet = Rc::new(RefCell::new(Fleet {
+        surface,
+        doc: doc.clone(),
+        mode: RolloutMode::Staged,
+        elapsed: None,
+    }));
+    for (id, mode) in [
+        ("btn-staged", RolloutMode::Staged),
+        ("btn-at-once", RolloutMode::AllAtOnce),
+    ] {
+        if let Some(btn) = html(doc, id) {
+            let f = Rc::clone(&fleet);
+            listen(&btn, "click", move |_: MouseEvent| {
+                let mut f = f.borrow_mut();
+                f.mode = mode;
+                f.elapsed = Some(0.0);
+            });
+        }
+    }
+    stage.add(fleet);
+}
 
-    // Hold the first run until the reader can see it.
-    if ctx.rollout_start_ms.is_none() {
-        let view_h = ctx
-            .win
-            .inner_height()
+impl Fleet {
+    fn now(&self) -> RolloutFrame {
+        rollout_frame(self.mode, self.elapsed.unwrap_or(0.0) as u64)
+    }
+
+    /// `scenes.css` decides how many squares go across, because it also has to
+    /// reserve the height.
+    fn across(&self, env: &Env) -> u32 {
+        env.win
+            .get_computed_style(&self.surface.canvas)
             .ok()
-            .and_then(|v| v.as_f64())
-            .unwrap_or(800.0);
-        if canvas.get_bounding_client_rect().top() < view_h * 0.7 {
-            ctx.rollout_start_ms = Some(ts_ms);
-        }
+            .flatten()
+            .and_then(|s| s.get_property_value("--across").ok())
+            .and_then(|v| v.trim().parse().ok())
+            .unwrap_or(100)
     }
-    let elapsed = match ctx.rollout_start_ms {
-        Some(_) if ctx.reduced_motion => u64::MAX,
-        Some(start) => (ts_ms - start).max(0.0) as u64,
-        None => 0,
-    };
-    let f = rollout_frame(ctx.rollout_mode, elapsed);
 
-    let w = f64::from(canvas.client_width().max(260));
-    let sig = format!("{:?}:{}:{w}:{}", f.state, f.count, ctx.is_light());
-    if sig != ctx.last_rollout_sig {
-        paint(ctx, &canvas, w, f);
-        ctx.last_rollout_sig = sig;
-    }
-    if f.message != ctx.last_rollout_message {
-        if let Some(el) = el_by_id(&ctx.doc, "fstat") {
-            el.set_text_content(Some(f.message));
+    fn report(&self, f: RolloutFrame) {
+        if let Some(el) = html(&self.doc, "fstat") {
+            set_text(&el, f.message);
         }
-        if let Some(demo) = el_by_id(&ctx.doc, "rollout") {
+        if let Some(demo) = html(&self.doc, "rollout") {
             let state = if f.state == ServerState::Broken {
                 "broken"
             } else {
@@ -61,51 +70,51 @@ pub fn frame(ctx: &mut RuntimeCtx, ts_ms: f64) {
             };
             let _ = demo.set_attribute("data-state", state);
         }
-        ctx.last_rollout_message = f.message;
     }
 }
 
-fn paint(ctx: &RuntimeCtx, canvas: &HtmlCanvasElement, w: f64, f: RolloutFrame) {
-    let target_step = if w < 600.0 { 6.0 } else { 10.0 };
-    let cols = (w / target_step).floor().max(1.0) as u32;
-    let step = w / f64::from(cols);
-    let h = f64::from(FLEET.div_ceil(cols)) * step;
-    let dpr = ctx.win.device_pixel_ratio().clamp(1.0, 2.0);
-    canvas.set_width((w * dpr) as u32);
-    canvas.set_height((h * dpr) as u32);
-    let _ = canvas.style().set_property("height", &format!("{h}px"));
+impl Scene for Fleet {
+    fn element(&self) -> &HtmlElement {
+        &self.surface.canvas
+    }
 
-    let Some(c2d) = canvas
-        .get_context("2d")
-        .ok()
-        .flatten()
-        .and_then(|v| v.dyn_into::<CanvasRenderingContext2d>().ok())
-    else {
-        return;
-    };
-    let _ = c2d.set_transform(dpr, 0.0, 0.0, dpr, 0.0, 0.0);
+    fn busy(&self) -> bool {
+        self.elapsed.is_some() && !self.now().finished
+    }
 
-    // Canvas cannot read CSS variables, so these mirror css.rs.
-    let light = ctx.is_light();
-    let waiting = if light { "#d3d6da" } else { "#3b3e43" };
-    let reached = match (f.state, light) {
-        (ServerState::Updating, true) => "#1f5fcc",
-        (ServerState::Updating, false) => "#86b0ff",
-        (ServerState::Broken, true) => "#c42b2b",
-        (ServerState::Broken, false) => "#ff8078",
-        (ServerState::Healthy, true) => "#197a48",
-        (ServerState::Healthy, false) => "#57c98e",
-    };
-    let size = step * 0.76;
-    for i in 0..FLEET {
-        if i == 0 || i == f.count {
-            c2d.set_fill_style_str(if i < f.count { reached } else { waiting });
+    fn frame(&mut self, env: &Env, tick: Tick) {
+        if let Some(ms) = self.elapsed.as_mut() {
+            *ms += if env.calm { 1e9 } else { tick.dt * 1000.0 };
         }
-        c2d.fill_rect(
-            f64::from(i % cols) * step,
-            f64::from(i / cols) * step,
-            size,
-            size,
-        );
+        let f = self.now();
+        self.report(f);
+
+        let across = self.across(env);
+        let pen = env.pen(&mut self.surface);
+        // Whole device pixels, so every square and every gap is the same.
+        let dpr = env.win.device_pixel_ratio().clamp(1.0, 2.0);
+        let step = (self.surface.w * dpr / f64::from(across)).floor().max(2.0) / dpr;
+        let size = (step * dpr * 0.75).round() / dpr;
+        let rows = FLEET.div_ceil(across);
+        let margin = |room: f64, squares: u32| {
+            let taken = step * f64::from(squares) - (step - size);
+            ((room - taken).max(0.0) * dpr / 2.0).floor() / dpr
+        };
+        let left = margin(self.surface.w, across);
+        let top = margin(self.surface.h, rows);
+        let reached = match f.state {
+            ServerState::Updating => Ink::AccentLine,
+            ServerState::Broken => Ink::Bad,
+            ServerState::Healthy => Ink::Good,
+        };
+        for (ink, from, to) in [(reached, 0, f.count), (Ink::Fill, f.count, FLEET)] {
+            pen.fill(ink);
+            pen.c.begin_path();
+            for i in from..to {
+                let (col, row) = (f64::from(i % across), f64::from(i / across));
+                pen.c.rect(left + col * step, top + row * step, size, size);
+            }
+            pen.c.fill();
+        }
     }
 }

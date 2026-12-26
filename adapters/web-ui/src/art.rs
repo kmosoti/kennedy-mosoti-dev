@@ -1,5 +1,5 @@
-//! Line drawings, built as SVG strings at render time. They use the CSS
-//! variables from `css.rs`, so one drawing serves both colour schemes.
+//! Line drawings, built as SVG strings at render time. `scenes.css` colors
+//! them from the design tokens, so one drawing serves both themes.
 
 /// A small server with a face. The origin is the middle of its base.
 fn server(w: f32, h: f32, mood: Mood) -> String {
@@ -12,7 +12,7 @@ fn server(w: f32, h: f32, mood: Mood) -> String {
     for i in 0..slots {
         let y = -h + 36.0 + i as f32 * 11.0;
         out.push_str(&format!(
-            "<path d=\"M{} {y}H{}\"/><circle class=\"lamp\" style=\"--n:{i}\" cx=\"{}\" cy=\"{y}\" r=\"2.6\"/>",
+            "<path d=\"M{} {y}H{}\"/><circle class=\"lamp\" cx=\"{}\" cy=\"{y}\" r=\"2.6\"/>",
             left + 8.0,
             w / 2.0 - 18.0,
             w / 2.0 - 9.0
@@ -20,7 +20,7 @@ fn server(w: f32, h: f32, mood: Mood) -> String {
     }
     let eye = -h + 13.0;
     out.push_str(&format!(
-        "<g class=\"dot\"><circle cx=\"-7\" cy=\"{eye}\" r=\"2\"/><circle cx=\"7\" cy=\"{eye}\" r=\"2\"/></g>"
+        "<g class=\"ink\"><circle cx=\"-7\" cy=\"{eye}\" r=\"2\"/><circle cx=\"7\" cy=\"{eye}\" r=\"2\"/></g>"
     ));
     let mouth = eye + 5.0;
     out.push_str(&match mood {
@@ -40,10 +40,10 @@ enum Mood {
 const DUCK: &str = r#"<g class="duck">
 <path class="glass" d="M0 -56a56 56 0 1 1 -.1 0Z"/>
 <path class="feather" d="M-36 14C-36 2 -30 -2 -20 0C-10 2 -4 0 -4 -6A21 21 0 1 1 30 -4C36 4 34 34 6 36C-20 38 -36 32 -36 14Z"/>
-<path class="beak" d="M32 -22C42 -24 46 -18 44 -14C40 -10 34 -10 31 -11Z"/>
+<path class="tone" d="M32 -22C42 -24 46 -18 44 -14C40 -10 34 -10 31 -11Z"/>
 <circle class="ink" cx="19" cy="-22" r="3.2"/>
 <path d="M-18 14c8 10 22 8 26 -4"/>
-<path class="glint" d="M-40 -18a44 44 0 0 1 20 -22"/>
+<path d="M-40 -18a44 44 0 0 1 20 -22"/>
 </g>"#;
 
 /// An astronaut, feet at the origin, watering whatever is to the right.
@@ -51,14 +51,14 @@ const CARETAKER: &str = r#"<path class="body" d="M-15 -4v-22h11v22ZM4 -4v-22h11v
 <path class="body" d="M-20 -68h40a5 5 0 0 1 5 5v32a7 7 0 0 1 -7 7h-36a7 7 0 0 1 -7 -7v-32a5 5 0 0 1 5 -5Z"/>
 <path class="body" d="M14 -60l28 12l-4 10l-28 -10Z"/>
 <circle class="body" cx="0" cy="-86" r="24"/>
-<path class="visor" d="M-12 -94h26a6 6 0 0 1 6 6v6a6 6 0 0 1 -6 6h-26Z"/>
-<path class="glint" d="M8 -89h6"/>
-<path class="can" d="M38 -56h22v22h-22ZM60 -40l16 -14M42 -56a8 8 0 0 1 14 0"/>
-<path class="drops" d="M80 -50l3 8M88 -48l3 9M78 -36l3 8M88 -32l2 8"/>"#;
+<path class="tone" d="M-12 -94h26a6 6 0 0 1 6 6v6a6 6 0 0 1 -6 6h-26Z"/>
+<path d="M8 -89h6"/>
+<path class="tone" d="M38 -56h22v22h-22ZM60 -40l16 -14M42 -56a8 8 0 0 1 14 0"/>
+<path d="M80 -50l3 8M88 -48l3 9M78 -36l3 8M88 -32l2 8"/>"#;
 
 const TEAPOT: &str = r#"<path class="body" d="M-26 -34h40c12 16 6 34 -4 34h-32c-10 0 -16 -18 -4 -34Z"/>
 <path d="M17 -22C30 -22 26 -36 38 -38M-30 -26c-16 -4 -16 18 0 16M-22 -34q16 -14 32 0M-6 -42v-4"/>
-<path class="steam" d="M40 -46q-4 -6 0 -11t0 -11"/>"#;
+<path d="M40 -46q-4 -6 0 -11t0 -11"/>"#;
 
 const SCENE_W: f32 = 1440.0;
 const SCENE_H: f32 = 330.0;
@@ -84,11 +84,9 @@ fn on_ground(x: f32, scale: f32, drawing: &str) -> String {
 fn stars(points: &[(f32, f32)]) -> String {
     points
         .iter()
-        .enumerate()
-        .map(|(i, (x, y))| {
+        .map(|(x, y)| {
             format!(
-                "<path class=\"star\" style=\"--n:{}\" d=\"M{x} {}v12M{} {y}h12\"/>",
-                i % 4,
+                "<path class=\"dim\" d=\"M{x} {}v12M{} {y}h12\"/>",
                 y - 6.0,
                 x - 6.0
             )
@@ -111,8 +109,10 @@ pub fn planet_scene() -> String {
         (1190.0, 40.0),
         (1370.0, 130.0),
     ]));
-    out.push_str("<g class=\"float slow\"><g transform=\"translate(1240 118)\"><circle class=\"moon\" r=\"40\"/><path d=\"M-39 -10C-88 8 -84 30 -20 20C44 10 92 -18 78 -30C70 -36 54 -32 37 -20\"/><path d=\"M-14 -20h10M8 8h12M-20 4h6\"/></g></g>");
-    out.push_str(&format!("<g transform=\"translate(880 78) scale(.95)\"><g class=\"float\" transform=\"rotate(-12)\">{DUCK}</g></g>"));
+    out.push_str("<g transform=\"translate(1240 118)\"><circle class=\"tone\" r=\"40\"/><path d=\"M-39 -10C-88 8 -84 30 -20 20C44 10 92 -18 78 -30C70 -36 54 -32 37 -20\"/><path d=\"M-14 -20h10M8 8h12M-20 4h6\"/></g>");
+    out.push_str(&format!(
+        "<g transform=\"translate(880 78) scale(.95) rotate(-12)\">{DUCK}</g>"
+    ));
     out.push_str("<path class=\"planet\" d=\"M-10 340V300H0Q720 140 1440 300H1450V340Z\"/>");
     for (x, w, h, mood) in [
         (110.0, 54.0, 66.0, Mood::Happy),
@@ -137,7 +137,7 @@ pub fn planet_scene() -> String {
 /// A server that has come loose without telling anyone.
 pub fn drifting_server() -> String {
     format!(
-        "<svg class=\"art drifting\" viewBox=\"0 0 440 280\" role=\"img\" aria-label=\"A server floating away with its cable unplugged, saying: I'm fine\">{}<g class=\"float\"><g transform=\"translate(170 226) rotate(-14) scale(1.7)\">{}<path d=\"M0 0C2 20 -26 14 -22 28S-60 30 -66 22\"/><path class=\"body\" d=\"M-78 14l12 4l-3 11l-12 -4Z\"/></g><path class=\"body\" d=\"M262 46h112a14 14 0 0 1 14 14v26a14 14 0 0 1 -14 14h-84l-26 20l6 -20h-8a14 14 0 0 1 -14 -14v-26a14 14 0 0 1 14 -14Z\"/><text x=\"318\" y=\"81\" text-anchor=\"middle\">I'm fine.</text></g></svg>",
+        "<svg class=\"art drifting\" viewBox=\"0 0 440 280\" role=\"img\" aria-label=\"A server floating away with its cable unplugged, saying: I'm fine\">{}<g transform=\"translate(170 226) rotate(-14) scale(1.7)\">{}<path d=\"M0 0C2 20 -26 14 -22 28S-60 30 -66 22\"/><path class=\"body\" d=\"M-78 14l12 4l-3 11l-12 -4Z\"/></g><path class=\"body\" d=\"M262 46h112a14 14 0 0 1 14 14v26a14 14 0 0 1 -14 14h-84l-26 20l6 -20h-8a14 14 0 0 1 -14 -14v-26a14 14 0 0 1 14 -14Z\"/><text x=\"318\" y=\"81\" text-anchor=\"middle\">I'm fine.</text></svg>",
         stars(&[(40.0, 60.0), (400.0, 190.0), (330.0, 250.0), (110.0, 24.0)]),
         server(58.0, 96.0, Mood::Unsure)
     )
@@ -165,7 +165,7 @@ pub fn teapot() -> String {
 /// The duck in flight. The page stretches the flame through `--thrust`.
 pub fn ship() -> String {
     format!(
-        "<svg class=\"art\" viewBox=\"-60 -60 120 120\"><path class=\"can flame\" d=\"M-44 -14L-84 0L-44 14Z\"/>{DUCK}</svg>"
+        "<svg class=\"art\" viewBox=\"-60 -60 120 120\"><path class=\"lit flame\" d=\"M-44 -14L-84 0L-44 14Z\"/>{DUCK}</svg>"
     )
 }
 
@@ -176,13 +176,13 @@ pub fn field_planet(index: usize) -> String {
             "<circle class=\"body\" cx=\"60\" cy=\"60\" r=\"42\"/><path d=\"M24 40h52M20 62h40M32 84h54\"/>"
         }
         1 => {
-            "<circle class=\"can\" cx=\"60\" cy=\"60\" r=\"38\"/><path d=\"M23 52C-24 70 -6 92 42 82C104 72 150 44 134 32C126 26 110 30 95 42\"/>"
+            "<circle class=\"tone\" cx=\"60\" cy=\"60\" r=\"38\"/><path d=\"M23 52C-24 70 -6 92 42 82C104 72 150 44 134 32C126 26 110 30 95 42\"/>"
         }
         2 => {
-            "<circle class=\"body\" cx=\"60\" cy=\"60\" r=\"42\"/><circle class=\"feather\" cx=\"60\" cy=\"60\" r=\"21\"/><circle class=\"ink\" cx=\"60\" cy=\"60\" r=\"8\"/>"
+            "<circle class=\"body\" cx=\"60\" cy=\"60\" r=\"42\"/><circle class=\"tone\" cx=\"60\" cy=\"60\" r=\"21\"/><circle class=\"ink\" cx=\"60\" cy=\"60\" r=\"8\"/>"
         }
         _ => {
-            "<circle class=\"feather\" cx=\"60\" cy=\"60\" r=\"40\"/><path d=\"M46 52v3M74 52v3M46 70q14 12 28 0M60 20V6\"/><circle class=\"can\" cx=\"60\" cy=\"3\" r=\"6\"/>"
+            "<circle class=\"tone\" cx=\"60\" cy=\"60\" r=\"40\"/><path d=\"M46 52v3M74 52v3M46 70q14 12 28 0M60 20V6\"/><circle class=\"tone\" cx=\"60\" cy=\"3\" r=\"6\"/>"
         }
     };
     format!("<svg class=\"art\" viewBox=\"0 0 120 120\" aria-hidden=\"true\">{drawing}</svg>")
@@ -199,8 +199,7 @@ pub fn planet(index: usize) -> String {
         _ => "<circle class=\"body\" cx=\"16\" cy=\"-12\" r=\"5\"/><path d=\"M-8 5q8 7 14 0\"/>",
     };
     format!(
-        "<svg class=\"art orb orb{}\" viewBox=\"-28 -25 56 44\" aria-hidden=\"true\"><circle class=\"moon\" r=\"15\"/>{detail}</svg>",
-        index % 6
+        "<svg class=\"art orb\" viewBox=\"-28 -25 56 44\" aria-hidden=\"true\"><circle class=\"tone\" r=\"15\"/>{detail}</svg>"
     )
 }
 

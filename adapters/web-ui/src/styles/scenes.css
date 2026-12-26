@@ -1,0 +1,346 @@
+/* The canvases, the line drawings, and the parts of the page built around
+   them. Every canvas has its size before the script starts. */
+@layer scenes {
+  .status {
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  /* The planet fills everything behind the panel, and the scene is composed
+     for the part above it. --view keeps the panel below the ground at every
+     width. */
+  .globe {
+    --view: min(600px, max(320px, min(448px, 136px + 30vw), 31.25vw));
+    position: relative;
+    padding-block: calc(var(--view) - var(--space-12)) var(--space-8);
+  }
+  .globe .wrap {
+    pointer-events: none;
+  }
+  #world {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    touch-action: pan-y;
+  }
+
+  #clock {
+    font: 500 var(--display) / 1 var(--mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: var(--tight);
+  }
+  #tube {
+    height: 240px;
+  }
+  .case {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3) var(--space-4);
+    padding: var(--space-3) var(--space-2);
+  }
+  /* Room for the longest thing it says, so the buttons stay put. */
+  #news {
+    min-height: 5lh;
+  }
+  #moves {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3) var(--space-4);
+  }
+  #moves h3 {
+    margin-bottom: var(--space-1);
+    font-size: var(--text-md);
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+  #answer:focus {
+    outline: none;
+  }
+  .tally {
+    display: grid;
+    grid-template-columns: repeat(21, var(--space-1));
+    gap: var(--space-micro);
+    margin-top: var(--space-1);
+  }
+  .tally i,
+  .key i {
+    width: var(--space-1);
+    height: var(--space-1);
+    background: var(--fill);
+  }
+  i.ok {
+    background: var(--ok);
+  }
+  i.mid {
+    background: var(--accent-line);
+  }
+  i.no {
+    background: var(--bad);
+  }
+
+  .squares {
+    padding: var(--space-1);
+  }
+  .status-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--space-6);
+    gap: var(--space-2);
+    min-height: 4lh;
+    margin-top: var(--space-2);
+  }
+  .status-row svg {
+    opacity: 0;
+    transform: translateY(var(--space-1));
+    transition:
+      opacity var(--slow) var(--ease),
+      transform var(--slow) var(--ease);
+  }
+  [data-state='broken'] .status-row svg {
+    opacity: 1;
+    transform: none;
+  }
+  /* 3,000 squares in a full rectangle: 100 across, or 60 on a phone. The
+     script reads --across, so the two can't disagree. */
+  #fleet {
+    --across: 60;
+    aspect-ratio: calc(var(--across) * var(--across)) / 3000;
+  }
+  .key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-micro) var(--space-3);
+  }
+  .key li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  .units {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+  .unit {
+    width: var(--space-4);
+  }
+  .units i {
+    width: var(--space-2);
+    height: var(--space-2);
+    background: var(--fill);
+  }
+
+  #demo-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-3);
+  }
+  .pick {
+    display: grid;
+    align-content: start;
+    padding-block: var(--space-2);
+    border-top: 1px solid var(--hairline);
+    text-align: left;
+    line-height: 1.4;
+  }
+  #demo-tabs .pick::after {
+    inset: -1px 0 auto;
+    transform-origin: left;
+  }
+  #demo-tabs b,
+  #demo-tabs small {
+    display: block;
+  }
+  #demo-tabs b {
+    font-weight: 600;
+  }
+  .orb {
+    width: var(--space-6);
+    margin-inline-start: calc(-1 * var(--space-1));
+  }
+  #demo {
+    aspect-ratio: 400 / 440;
+    max-height: 480px;
+    touch-action: manipulation;
+  }
+  .tell {
+    min-height: calc(4lh + 2 * var(--space-2));
+    padding: var(--space-2);
+  }
+  /* Two rows of boxes and the space between them. */
+  #flow {
+    height: 112px;
+  }
+  #map {
+    height: 640px;
+  }
+
+  #sky {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-6) var(--space-3);
+    padding-top: var(--space-6);
+  }
+  #sky .pick {
+    border: 0;
+    font-weight: 600;
+    text-align: center;
+  }
+  #sky .pick svg {
+    width: var(--space-12);
+    margin: 0 auto var(--space-1);
+  }
+  #ship {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--space-8);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .js #ship {
+    opacity: 1;
+  }
+  .flame {
+    transform: scaleX(var(--thrust, 0));
+    transform-origin: -46px 0;
+  }
+  #skies {
+    min-height: 368px;
+    margin-top: var(--space-4);
+  }
+
+  @media (min-width: 40rem) {
+    .status {
+      font-size: var(--text-lg);
+      line-height: 1.3;
+    }
+    .status-row {
+      grid-template-columns: minmax(0, 1fr) var(--space-8);
+      min-height: 3lh;
+    }
+    #news {
+      min-height: 3lh;
+    }
+    #moves {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    #demo-tabs {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    #fleet {
+      --across: 100;
+    }
+    .tell {
+      min-height: calc(3lh + 2 * var(--space-2));
+    }
+    #map {
+      height: 480px;
+    }
+    #sky {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    #skies {
+      min-height: 208px;
+    }
+  }
+  @media (min-width: 60rem) {
+    .case {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    }
+    #news {
+      min-height: 6lh;
+    }
+    #demo {
+      aspect-ratio: 1000 / 380;
+      max-height: none;
+    }
+    .tell {
+      min-height: calc(2lh + 2 * var(--space-2));
+    }
+    #demo-tabs {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    #flow {
+      height: 144px;
+    }
+  }
+
+  /* Line drawings: ink outlines, tonal fills, and one duck. */
+  .art {
+    overflow: visible;
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .scene .art {
+    width: 100%;
+    height: clamp(232px, 23vw, 400px);
+    overflow: hidden;
+  }
+  .body {
+    fill: var(--surface);
+  }
+  .planet {
+    fill: var(--canvas);
+  }
+  .tone {
+    fill: var(--fill);
+  }
+  .feather {
+    fill: var(--duck);
+  }
+  .glass {
+    fill: var(--glass);
+  }
+  .ink {
+    fill: var(--ink);
+    stroke: none;
+  }
+  .lamp {
+    fill: var(--ok);
+    stroke: none;
+  }
+  .lit {
+    fill: var(--accent);
+  }
+  .dim {
+    stroke: var(--line);
+  }
+  .art text {
+    fill: var(--ink);
+    stroke: none;
+    font: 600 var(--text-lg) var(--sans);
+  }
+  .drifting {
+    width: 100%;
+    max-width: 440px;
+  }
+  .duck-solo {
+    width: var(--space-12);
+  }
+}
+
+@layer state {
+  [hidden] {
+    display: none;
+  }
+
+  /* In high-contrast mode the visitor's colors replace the page's. Drawings
+     keep theirs, as a photo would, on a background they were made for. */
+  @media (forced-colors: active) {
+    canvas,
+    .art,
+    .mood,
+    i {
+      forced-color-adjust: none;
+    }
+    canvas,
+    .art {
+      background: var(--canvas);
+    }
+  }
+}
