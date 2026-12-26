@@ -366,7 +366,6 @@
     padding: 0;
     border: 0;
     background: none;
-    outline: none;
   }
   /* iOS zooms the page into any field smaller than 16px. */
   @media (pointer: coarse) {
@@ -378,9 +377,16 @@
     color: var(--ink-muted);
     opacity: 1;
   }
-  .term-form:has(.term-input:focus-visible) {
-    outline: 2px solid var(--accent-line);
-    outline-offset: 2px;
+  /* The focus ring goes around the whole field where the browser can do that,
+     and around the text otherwise. */
+  @supports selector(:has(a)) {
+    .term-input:focus-visible {
+      outline: none;
+    }
+    .term-form:has(.term-input:focus-visible) {
+      outline: 2px solid var(--accent-line);
+      outline-offset: 2px;
+    }
   }
   .term-send {
     border-radius: var(--radius-sm);

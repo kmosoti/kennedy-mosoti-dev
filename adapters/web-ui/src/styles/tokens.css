@@ -1,37 +1,33 @@
 /* The single source of truth for color, type, space, corners and motion.
    No other file may name a color, and tests/design_rules.rs checks that along
-   with the contrast of every pair below, in both themes.
-
-   Colors are light-dark(paper, night). Night is the default. The theme switch
-   only sets data-theme on <html>, which flips color-scheme. */
+   with the contrast of every pair below, in both themes. */
 @layer tokens {
+  /* Night, the default. */
   :root {
     color-scheme: dark;
 
     /* Neutrals. These cover about 90% of every screen. */
-    --canvas: light-dark(oklch(0.97 0.01 85), oklch(0.15 0.01 265));
-    --surface: light-dark(oklch(0.99 0.005 85), oklch(0.2 0.012 265));
-    --raised: light-dark(oklch(0.94 0.012 85), oklch(0.25 0.014 265));
-    --ink: light-dark(oklch(0.2 0.012 85), oklch(0.9 0.006 85));
-    --ink-muted: light-dark(oklch(0.45 0.012 85), oklch(0.68 0.012 265));
-    --hairline: light-dark(oklch(0.2 0.012 85 / 0.08), oklch(1 0 0 / 0.08));
+    --canvas: oklch(0.15 0.01 265);
+    --surface: oklch(0.2 0.012 265);
+    --raised: oklch(0.25 0.014 265);
+    --ink: oklch(0.9 0.006 85);
+    --ink-muted: oklch(0.68 0.012 265);
+    --hairline: oklch(1 0 0 / 0.08);
     --highlight: oklch(1 0 0 / 0.06);
     /* The edge of a text field, which has to be findable: 3:1. */
-    --line: light-dark(oklch(0.6 0.012 85), oklch(0.54 0.014 265));
+    --line: oklch(0.54 0.014 265);
 
-    /* The one strong color: primary actions, active states, live things.
-       Yellow is too pale to be a thin line on paper, so rings and indicators
-       use the darker weight of the same hue there. */
+    /* The one strong color: primary actions, active states, live things. */
     --accent: oklch(0.86 0.172 92);
-    --accent-line: light-dark(oklch(0.6 0.122 85), oklch(0.86 0.172 92));
+    --accent-line: oklch(0.86 0.172 92);
     --on-accent: oklch(0.2 0.02 92);
 
     /* Drawings only, and quiet: status, tone, and one rubber duck. */
-    --ok: light-dark(oklch(0.52 0.075 160), oklch(0.76 0.075 160));
-    --bad: light-dark(oklch(0.52 0.1 25), oklch(0.7 0.1 25));
-    --fill: light-dark(oklch(0.87 0.012 85), oklch(0.36 0.014 265));
-    --duck: light-dark(oklch(0.89 0.08 92), oklch(0.82 0.08 92));
-    --glass: light-dark(oklch(1 0 0 / 0.7), oklch(1 0 0 / 0.06));
+    --ok: oklch(0.76 0.075 160);
+    --bad: oklch(0.7 0.1 25);
+    --fill: oklch(0.36 0.014 265);
+    --duck: oklch(0.82 0.08 92);
+    --glass: oklch(1 0 0 / 0.06);
 
     /* Space: steps of 8px, with one 4px micro-step. --space-3 is 3 steps. */
     --space-micro: 4px;
@@ -79,8 +75,26 @@
     --slow: 250ms;
   }
 
-  :root[data-theme='light'] {
+  /* Paper, behind the switch. :where() keeps this no stronger than :root, so
+     the contrast settings further down still win. */
+  :root:where([data-theme='light']) {
     color-scheme: light;
+
+    --canvas: oklch(0.97 0.01 85);
+    --surface: oklch(0.99 0.005 85);
+    --raised: oklch(0.94 0.012 85);
+    --ink: oklch(0.2 0.012 85);
+    --ink-muted: oklch(0.45 0.012 85);
+    --hairline: oklch(0.2 0.012 85 / 0.08);
+    --line: oklch(0.6 0.012 85);
+    /* Yellow is too pale to be a thin line on paper, so rings and indicators
+       use a darker weight of the same hue. */
+    --accent-line: oklch(0.6 0.122 85);
+    --ok: oklch(0.52 0.075 160);
+    --bad: oklch(0.52 0.1 25);
+    --fill: oklch(0.87 0.012 85);
+    --duck: oklch(0.89 0.08 92);
+    --glass: oklch(1 0 0 / 0.7);
   }
 
   /* The largest size waits until its column is wide enough for one word. */
